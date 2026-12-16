@@ -1,7 +1,7 @@
 // Act 1: signup first (Amit 16.12), with the three sharks beside it → 5 questions (own words for the field; smart
 // suggestions and sharpening for "למי" and "הבעיה", ideas.js), the partner writing the spoken script beside them
 // → prep room → the stage and what the sharks say is needed (stage.js) → the offer (preview.js).
-import { html, useState, useEffect, Icon, PencilCheck, cx } from './lib.js';
+import { html, useState, useEffect, useRef, Icon, PencilCheck, cx } from './lib.js';
 import { Button, SharkAvatar, Dots, InlineEdit } from './components.js';
 import { PITCH_Q, DEMO_PITCH, BEATS, scriptOf, isDemoField, WRITING, CHECKS } from './data.js';
 import { Teaser } from './arena.js';
@@ -31,10 +31,12 @@ export const Whisper = ({ children, mood = 'calm', class: cls = '' }) => html`<p
 
 // ---------- the start = the signup ----------
 const FIELD = 'h-12 w-full rounded-xl border-[1.5px] border-line bg-white px-4 text-[17px] focus:border-brand-600 focus:outline-none';
-export function Start({ onDone }) {
-  const [how, setHow] = useState(null); // google | mail
-  const [name, setName] = useState('');
-  const pick = (h) => (setHow(h), setName(h === 'google' ? DEMO_PITCH.name : ''));
+// sub 0 = how to sign up, sub 1 = the name (kept by main.js, so "חזרה" works between them).
+export function Start({ sub, known, onSub, onDone }) {
+  const [way1, setHow] = useState(known ? 'google' : null); // google | mail
+  const [name, setName] = useState(known || '');
+  const how = sub ? way1 || 'google' : null;
+  const pick = (h) => (setHow(h), setName(known || (h === 'google' ? DEMO_PITCH.name : '')), onSub());
   const way = 'flex h-[52px] items-center justify-center gap-2.5 rounded-xl bg-white text-[17px] font-bold ring-[1.5px] ring-line hover:ring-brand-600 cursor-pointer';
   return html`<div class="mx-auto grid min-h-full max-w-[1180px] items-center gap-6 px-4 py-5 md:grid-cols-[0.9fr_1.1fr] md:gap-10 md:px-8">
     <div>
@@ -42,7 +44,7 @@ export function Start({ onDone }) {
       <h1 class="fb-h1 mb-4 text-[31px] leading-[1.14] md:text-[46px]">3 כרישים מולך. <span class="fb-marker">ואחד בצד שלך.</span></h1>
       <div class="mb-5 flex items-center gap-3">
         <${SharkAvatar} size=${76} mood="happy" />
-        <${Says} class="max-w-[34ch]">${how ? 'עוד רגע מתחילים. מי מציג היום?' : 'אני השותף שלך. נרשמים, מכינים פיץ\' ביחד, ואני לידך גם כשהם לוחצים.'}<//>
+        <${Says} class="max-w-[34ch]">${how ? 'נעים להכיר! מה השם שלך?' : 'אני השותף שלך. נרשמים, מכינים פיץ\' ביחד, ואני לידך גם כשהם לוחצים.'}<//>
       </div>
       ${!how
         ? html`<div class="flex max-w-[400px] flex-col gap-2.5">
@@ -52,13 +54,12 @@ export function Start({ onDone }) {
           </div>`
         : html`<div class="rise max-w-[400px] space-y-3">
             ${how === 'mail' && html`<input type="email" dir="ltr" class=${FIELD} placeholder="name@mail.com" aria-label="אימייל" />`}
-            <input value=${name} onInput=${(e) => setName(e.target.value)} class=${FIELD} placeholder="השם הפרטי" aria-label="השם הפרטי" />
+            <label class="block"><span class="mb-2 block text-[16px] font-bold">מה השם שלך?</span><input value=${name} onInput=${(e) => setName(e.target.value)} class=${FIELD} placeholder="השם הפרטי" /></label>
             <div>
               <p class="mb-2 text-[16px] font-bold">איך לפנות אליך?</p>
               <div class="flex gap-2">${['אתה', 'את', 'אתם'].map((x) => html`<button key=${x} type="button" disabled=${!name.trim()} onClick=${() => onDone(name.trim())} class="h-12 flex-1 rounded-xl bg-white text-[17px] font-bold ring-[1.5px] ring-line hover:bg-brand-50 hover:ring-brand-600 cursor-pointer disabled:cursor-default disabled:opacity-45">${x}</button>`)}</div>
               <p class="mt-2 text-[13px] text-muted">במוקאפ כל בחירה ממשיכה בלשון "אתה".</p>
             </div>
-            <button type="button" onClick=${() => setHow(null)} class="text-[14px] font-bold text-muted hover:text-brand-600 cursor-pointer">חזרה</button>
           </div>`}
     </div>
     <div class="max-md:order-first"><${Teaser} /></div>
@@ -91,9 +92,10 @@ const Idea = ({ o, k, onPick }) => html`<button type="button" onClick=${() => on
 
 // ---------- the questions ----------
 const ASKS = PITCH_Q.filter((q) => q.id !== 'name'); // the name came from the signup
-export function Build({ a, setA, onDone, onNoBiz }) {
+// i = the open question, kept by main.js (setI moves to another one), so "חזרה" goes back question by question.
+export function Build({ a, setA, i, setI, onDone, onNoBiz }) {
   const first = ASKS.findIndex((q) => !a[q.id]);
-  const [i, setI] = useState(Math.max(first, 0));
+  const loaded = useRef(-1);
   const [text, setText] = useState('');
   const [pick, setPick] = useState([]);
   const [sharper, setSharper] = useState(null); // the partner's sharpening of a general answer
@@ -109,11 +111,13 @@ export function Build({ a, setA, onDone, onNoBiz }) {
     setPick(known);
     setText(x.multi ? had.filter((v) => !known.includes(v)).join(', ') : A[x.id] || '');
     setSharper(null);
-    setI(k);
+    loaded.current = k;
+    if (k !== i) setI(k);
   };
+  // Arrived here from outside ("חזרה", or fixing an answer): start from what was written.
   useEffect(() => {
-    if (first < 0) open(0);
-  }, []);
+    if (loaded.current !== i) (loaded.current >= 0 && setCheer(''), open(i));
+  }, [i]);
   const accept = (v, good) => {
     const A = { ...a, [q.id]: v };
     setA(A);
@@ -189,12 +193,11 @@ export function Think({ lines = WRITING, onDone, title = 'הכריש מסדר א
 }
 
 // ---------- the prep room: the 5 lines, each with the partner's reason ----------
-const secondsOf = (lines) => Math.max(15, Math.round((BEATS.reduce((n, b) => n + lines[b.id].split(/\s+/).length, 0) * 0.45) / 5) * 5);
 export function Prep({ lines, setLines, onNext, onEdit }) {
   return html`<div class="mx-auto max-w-[1000px] px-5 py-6 md:px-8">
     <p class="fb-eyebrow mb-1">חדר ההכנה</p>
-    <h1 class="fb-h1 mb-1 text-[28px] md:text-[36px]">זה <span class="fb-marker">הפיץ' שלך</span>. כ-${secondsOf(lines)} שניות.</h1>
-    <p class="mb-4 text-[17px] text-ink-2">להגיד פעם אחת בקול, ונכנסים. נגיעה במשפט משנה אותו.</p>
+    <h1 class="fb-h1 mb-1 text-[28px] md:text-[36px]">זה <span class="fb-marker">הפיץ' שלך</span>. יש לך דקה.</h1>
+    <p class="mb-4 text-[17px] text-ink-2">השעון ירוץ. כשמשהו ימצא חן בעיניהם, הם יוסיפו לך זמן. נגיעה במשפט משנה אותו.</p>
     <ol class="space-y-2">
       ${BEATS.map((b, i) => html`<li key=${b.id} class="rise grid items-center gap-x-5 gap-y-1.5 rounded-2xl bg-white px-4 py-2.5 ring-1 ring-line md:grid-cols-[1fr_270px]" style=${{ animationDelay: `${i * 90}ms` }}>
         <div class="flex min-w-0 gap-3">

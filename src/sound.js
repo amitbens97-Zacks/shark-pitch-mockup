@@ -35,6 +35,8 @@ const PLAY = {
   ask: () => (tone(196, 0, 0.22, { type: 'triangle', vol: 0.07 }), tone(147, 0.2, 0.4, { type: 'triangle', vol: 0.07 })),
   down: () => tone(240, 0, 0.4, { type: 'triangle', vol: 0.06, to: 120 }),
   up: () => [523, 659, 784].forEach((f, i) => tone(f, i * 0.08, 0.22, { vol: 0.05 })),
+  time: () => [880, 1175].forEach((f, i) => tone(f, 0.35 + i * 0.09, 0.2, { vol: 0.04 })),
+  tick: () => tone(1200, 0, 0.04, { type: 'square', vol: 0.012 }),
   drum: () => Array.from({ length: 14 }, (_, i) => tone(90 + (i % 2) * 8, i * 0.085, 0.09, { type: 'triangle', vol: 0.03 + i * 0.006 })),
   yes: () => [392, 523, 659, 784].forEach((f, i) => tone(f, i * 0.09, 0.45, { type: 'triangle', vol: 0.055 })),
 };

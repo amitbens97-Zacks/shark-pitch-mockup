@@ -14,7 +14,7 @@ import { Bot } from './bot.js';
 import { DevPanel } from './devnotes.js';
 import { WaDialog } from './wa.js';
 import { bizOf } from './known.js';
-import { CHECKS, STEP5, HOURS, DEMO_PITCH, DEMO_SAID, scriptOf } from './data.js';
+import { CHECKS, STEP5, HOURS, DEMO_PITCH, DEMO_SAID, PITCH_Q, scriptOf } from './data.js';
 import { EMBED, IS_PHONE, readView, saveView, writeHandoff, takeHandoff, applyPhoneViewport, ViewToggle, PhonePreview } from './viewswitch.js';
 
 const params = new URLSearchParams(location.search);
@@ -25,14 +25,20 @@ const ACT = {
 };
 const ACT_NAME = { 1: 'הפיץ\' שלך לכרישים', 2: 'ההצעה של הכריש', 3: 'בונים את העסק' };
 // Windows that open on top of a screen, and names from older links.
-const ALIAS = { wa: 'result', pay: 'offer', later: 'home', preview: 'offer', signup: 'pitch' };
+const ALIAS = { wa: 'result', pay: 'offer', later: 'home', preview: 'offer', all: 'offer', signup: 'pitch' };
+const LAST_Q = PITCH_Q.length - 2; // the name is asked in the signup
+// Where "חזרה" goes when the screen was opened from a link, with nothing behind it: [screen, sub].
+const PREV = {
+  q: ['pitch', 1], nobiz: ['q', 0], prep: ['q', LAST_Q], stage: ['prep'], result: ['stage', 1], offer: ['result'],
+  s2: ['home'], s3: ['s2'], s4: ['s3'], s5: ['s4'], plan: ['s5'], month: ['plan'], bot: ['month'], deal: ['bot'],
+};
 const STEP_SCREEN = { 2: 's2', 3: 's3', 4: 's4', 5: 's5' };
 
 // The demo's answers (yoav), used when jumping into the middle.
 const DEMO_DATA = {
   a: DEMO_PITCH,
   lines: scriptOf(DEMO_PITCH),
-  game: { meters: [91, 89, 94], ins: [true, true, true], saves: 1, round: 0 },
+  game: { meters: [91, 89, 94], ins: [true, true, true], saves: 1, round: 0, extra: 60 },
   said: DEMO_SAID,
   price: 2700,
   goal: 12000,
@@ -47,12 +53,24 @@ const DEMO_DATA = {
   offFixed: [],
 };
 // said = the answers given to the sharks; edits = what was corrected inside a step; wa = the shark is on WhatsApp.
-const EMPTY = { a: {}, lines: null, game: null, said: {}, edits: {}, wa: false, basketReady: false, round: 0, price: null, goal: null, stage: null, hours: null, basket: [], drafts: [], cash: null, offFixed: [] };
+const EMPTY = { a: {}, lines: null, game: null, said: {}, edits: {}, wa: false, basketReady: false, round: 0, price: null, goal: null, stage: null, hours: null, basket: [], drafts: [], cash: null, offFixed: [], needsSeen: false, allSeen: false };
 
 function App({ view: shellView, onViewChange }) {
   const handoff = useRef(takeHandoff()).current;
   const start = handoff?.screen || (ACT[params.get('screen')] || ALIAS[params.get('screen')] ? params.get('screen') : 'pitch');
-  const [screen, setScreen] = useState('pitch');
+  // Where we are. sub = the step inside a screen (signup, the questions, a finished stage); depth = how many screens
+  // are behind us. Every move is a browser-history entry, so "חזרה" and the browser's (or phone's) back do the same.
+  const [nav, setNav] = useState({ screen: 'pitch', sub: 0, depth: 0 });
+  const navRef = useRef(nav);
+  const sid = useRef('');
+  const { screen, sub } = nav;
+  const go = (id, sub = 0, { replace = false } = {}) => {
+    if (navRef.current.screen === id && navRef.current.sub === sub) replace = true; // a double click is one move
+    const to = { sid: sid.current, screen: id, sub, depth: navRef.current.depth + (replace ? 0 : 1) };
+    history[replace ? 'replaceState' : 'pushState'](to, '');
+    navRef.current = to;
+    setNav(to);
+  };
   const [s, setS] = useState(EMPTY);
   const set = (patch) => setS((x) => ({ ...x, ...patch }));
   const [done, setDone] = useState([]);
@@ -79,6 +97,9 @@ function App({ view: shellView, onViewChange }) {
   const jump = (id) => {
     setDev(false);
     setFinish(null);
+    sid.current = Math.random().toString(36).slice(2); // a fresh start: nothing of the old trail is behind it
+    navRef.current = { ...navRef.current, depth: 0 };
+    const whole = id === 'all';
     setWa(id === 'wa');
     setPay(id === 'pay');
     setWaMsgs([]);
@@ -89,24 +110,53 @@ function App({ view: shellView, onViewChange }) {
     else if (ACT[id] < 3 || id === 'home') setS(pitched);
     else setS(DEMO_DATA);
     setDone(['plan', 'month', 'bot', 'deal'].includes(id) ? CHECKS.map((c) => c.id) : []);
+    if (whole) set({ allSeen: true });
     if (id === 's2') set({ hours: null });
     if (id === 's3') (setDone(['biz']), set({ price: null, basket: [], basketReady: false }));
     if (id === 's4') (setDone(['biz', 'price']), set({ drafts: [] }));
     if (id === 's5') (setDone(['biz', 'price', 'client']), set({ stage: null, goal: null, cash: null }));
     // Inside the steps the demo has already paid; the bot and the second offer are for "לא עכשיו".
     setDeal(later || ['bot', 'deal'].includes(id) ? 'later' : ACT[id] === 3 || id === 'welcome' ? 'paid' : 'none');
-    setScreen(id);
+    go(id, 0, { replace: true });
   };
   useEffect(() => jump(start), []);
+
+  // ---------- back ----------
+  const paid = deal === 'paid';
+  const behind = sub > 0 && screen !== 'stage' ? [screen, sub - 1] : screen === 'home' ? (paid ? null : ['offer']) : PREV[screen];
+  const canBack = !['write', 'welcome'].includes(screen) && (nav.depth > 0 || !!behind);
+  const back = () => (nav.depth > 0 ? history.back() : behind && go(behind[0], behind[1] || 0, { replace: true }));
+  const live = useRef({});
+  live.current = { paid, jump, open: wa || pay || !!finish, shut: () => (setWa(false), setPay(false), setFinish(null)) };
+  useEffect(() => {
+    const onPop = (e) => {
+      const to = e.state;
+      const now = live.current;
+      if (!to?.screen) return;
+      // An open window closes first, and we stay on the same screen.
+      if (now.open) {
+        now.shut();
+        const d = navRef.current.depth - to.depth;
+        if (to.sid === sid.current && d) history.go(d);
+        return;
+      }
+      if (to.sid !== sid.current) return now.jump(to.screen);
+      navRef.current = to;
+      if (now.paid && ['offer', 'bot', 'deal'].includes(to.screen)) return go('home', 0, { replace: true }); // already paid
+      setNav(to);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   useEffect(() => {
     window.__flowbizSnapshot = () => ({ screen });
     const q = new URLSearchParams();
     q.set('screen', screen === 'home' && deal !== 'paid' ? 'later' : screen);
     if (EMBED) q.set('embed', '1');
-    history.replaceState(null, '', `${location.pathname}?${q}`);
+    history.replaceState(history.state, '', `${location.pathname}?${q}`);
     document.querySelector('main')?.scrollTo(0, 0);
-  }, [screen]);
+  }, [screen, sub]);
   useEffect(() => {
     const k = (e) => {
       const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
@@ -120,7 +170,6 @@ function App({ view: shellView, onViewChange }) {
     return () => (window.removeEventListener('keydown', k), window.removeEventListener('fb:explain', open), window.removeEventListener('fb:toast', t));
   }, []);
 
-  const go = (id) => setScreen(id);
   const finishStep = (n) => {
     const c = CHECKS.find((x) => x.step === n);
     setDone((d) => (d.includes(c.id) ? d : [...d, c.id]));
@@ -130,22 +179,26 @@ function App({ view: shellView, onViewChange }) {
   const afterFinish = () => {
     const n = finish;
     setFinish(null);
-    setScreen(n === 5 ? 'plan' : STEP_SCREEN[n + 1]);
+    go(n === 5 ? 'plan' : STEP_SCREEN[n + 1]);
   };
   const stepProps = (n) => ({ s, set, onHome: () => go('home'), onFinish: () => finishStep(n) });
 
-  const paid = deal === 'paid';
   const step6 = () => notify('במערכת: נפתח שלב 6 "שם ולוגו", עם כל מה שכבר בנינו.');
   const later = () => (setDeal('later'), go('home'), notify('ההצעה נשארת בדף הבית. בלי לחץ.'));
   const body = {
-    pitch: html`<${Start} onDone=${(name) => (set({ a: { ...s.a, name } }), go('q'))} />`,
-    q: html`<${Build} a=${s.a} setA=${(a) => set({ a })} onDone=${() => go('write')} onNoBiz=${() => go('nobiz')} />`,
-    nobiz: html`<${NoBiz} onBack=${() => go('q')} />`,
-    write: html`<${Think} onDone=${() => (set({ lines: scriptOf(s.a) }), go('prep'))} />`,
+    pitch: html`<${Start} sub=${sub} known=${s.a.name} onSub=${() => go('pitch', 1)} onDone=${(name) => (set({ a: { ...s.a, name } }), go('q'))} />`,
+    q: html`<${Build} a=${s.a} setA=${(a) => set({ a })} i=${sub} setI=${(k) => go('q', k)} onDone=${() => go('write')} onNoBiz=${() => go('nobiz')} />`,
+    nobiz: html`<${NoBiz} onBack=${back} />`,
+    write: html`<${Think} onDone=${() => (set({ lines: scriptOf(s.a) }), go('prep', 0, { replace: true }))} />`,
     prep: html`<${Prep} lines=${s.lines} setLines=${(lines) => set({ lines })} onEdit=${() => go('q')} onNext=${() => go('stage')} />`,
-    stage: html`<${Stage} key=${s.round} a=${s.a} lines=${s.lines} round=${s.round || 0} onDone=${(game, said) => (set({ game, said: { ...s.said, ...said } }), go('result'))} />`,
-    result: html`<${Result} a=${s.a} lines=${s.lines} game=${s.game} wa=${s.wa} onWa=${() => setWa(true)} onAgain=${() => (set({ round: (s.round || 0) + 1 }), go('stage'))} onNext=${() => go('offer')} />`,
-    offer: html`<${BigOffer} a=${s.a} onPay=${() => setPay(true)} onLater=${later} />`,
+    stage: html`<${Stage} key=${`${s.round}-${sub}`} a=${s.a} lines=${s.lines} round=${s.round || 0} past=${sub ? s.game : null} hold=${explain.screen === 'stage'} onAgain=${() => go('stage', 0, { replace: true })} onDone=${(game, said) => {
+      set({ game, said: { ...s.said, ...said } });
+      // Coming back to the stage shows how it ended.
+      history.replaceState({ ...navRef.current, sub: 1 }, '');
+      go('result');
+    }} />`,
+    result: html`<${Result} a=${s.a} lines=${s.lines} game=${s.game} wa=${s.wa} seen=${s.needsSeen} onSeen=${() => s.needsSeen || set({ needsSeen: true })} onWa=${() => setWa(true)} onAgain=${() => (set({ round: (s.round || 0) + 1, needsSeen: false }), go('stage'))} onNext=${() => go('offer')} />`,
+    offer: html`<${BigOffer} key=${nav.sid} a=${s.a} seen=${s.allSeen} onSeen=${() => s.allSeen || set({ allSeen: true })} onPay=${() => setPay(true)} onLater=${later} />`,
     welcome: html`<${Welcome} s=${s} hours=${hours} done=${done} onNext=${() => (done.length < CHECKS.length ? go('s2') : step6())} onHome=${() => go('home')} />`,
     home: html`<${Home} s=${s} onWa=${() => setWa(true)} done=${done} deal=${deal} onOpen=${(n) => go(STEP_SCREEN[n])} onStep6=${step6} onDeal=${() => go(done.length === CHECKS.length ? 'deal' : 'offer')} />`,
     s2: html`<${Step2} ...${stepProps(2)} />`,
@@ -162,6 +215,7 @@ function App({ view: shellView, onViewChange }) {
   const devBtn = html`<button type="button" onClick=${() => setDev((d) => !d)} title="הערות למפתחים (Shift+D)" aria-label="הערות למפתחים" class="inline-flex h-10 w-10 items-center justify-center rounded-xl text-muted hover:bg-brand-50 hover:text-brand-600 cursor-pointer max-md:hidden"><${Icon} name="code-xml" size=${18} /></button>`;
   const top = html`<header class="no-print z-20 shrink-0 border-b border-line bg-surface">
     <div class="flex h-16 items-center gap-3 px-3 md:px-7">
+      ${canBack && html`<button type="button" onClick=${back} aria-label="חזרה למסך הקודם" class="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-white px-2.5 text-[15px] font-bold text-ink-2 ring-[1.5px] ring-line hover:text-brand-600 hover:ring-brand-600 cursor-pointer md:px-3"><${Icon} name="arrow-right" size=${18} /><span class="max-md:hidden">חזרה</span></button>`}
       <${Logo} size="sm" />
       <span class="ms-2 flex min-w-0 items-center gap-2 text-[15px] font-bold">
         ${[1, 2, 3].map((n) => html`<span key=${n} class=${cx('grid h-7 w-7 shrink-0 place-items-center rounded-full font-display text-[13px] font-black ring-1', n === act ? 'bg-brand-600 text-white ring-brand-600' : n < act ? 'bg-brand-50 text-brand-600 ring-brand-200' : 'bg-white text-faint ring-line')}>${n}</span>`)}

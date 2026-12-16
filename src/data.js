@@ -109,12 +109,16 @@ export const SHOW = ['hi', 'open', 'what', { ask: 1 }, 'why', 'how', { ask: 0 },
 // After each line: who reacts, what they say, and how much interest every shark gains.
 export const REACT = {
   hi: { who: 2, t: 'נעים מאוד. אז מה הסיפור?', gain: [2, 2, 5] },
-  open: { who: 0, t: 'הבעיה ברורה. נראה אם יש פתרון.', gain: [7, 5, 6], mood: 'doubt' },
+  open: { who: 0, t: 'הבעיה ברורה. נראה אם יש פתרון.', gain: [7, 5, 6], mood: 'doubt', time: 10 },
   what: { who: 1, t: 'מדויק. סוף סוף לא "לכולם".', gain: [4, 7, 6] },
-  why: { who: 2, t: 'רגע, עכשיו זה מעניין.', gain: [6, 6, 7] },
+  why: { who: 2, t: 'רגע, עכשיו זה מעניין.', gain: [6, 6, 7], time: 10 },
   how: { who: 1, t: 'פשוט. אני בעד פשוט.', gain: [6, 6, 4] },
   close: { who: 2, t: 'וואו. את המשפט הזה אני לוקחת הביתה.', gain: [7, 7, 8], mood: 'wow' },
 };
+// The minute (Amit 16.12): the clock runs from the first word, and the sharks keep adding time: for a line that
+// caught them (time above), for a strong answer, and for a comeback. Nobody is cut off: when it gets low they add more
+// (rescue), once per moment, and after that the clock waits.
+export const CLOCK = { start: 60, strong: 15, saved: 10, low: 5, rescue: 15 };
 export const METER = { start: 25, in: 70, strong: 30, ok: 8, weak: -10, saved: { ok: 18, weak: 34 } };
 // Each question: 3 ready answers. The strong one convinces. On the others the shark pushes back, and
 // the partner steps in with the same direction, sharper (boost). So nobody is ever left alone or fails.

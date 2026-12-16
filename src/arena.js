@@ -1,7 +1,7 @@
 // The studio and the three sharks: our own characters, drawn in code. No names.
 // Light on purpose: no SVG filters; only transforms and opacity move. The room is in studio.js.
 //   mood: listen | doubt | smile | wow | stern   talk: the mouth moves   look: where the eyes go (-1..1)
-import { html, useState, useEffect, cx } from './lib.js';
+import { html, useState, useEffect, Icon, cx } from './lib.js';
 import { PANEL } from './data.js';
 import { Studio } from './studio.js';
 
@@ -92,8 +92,8 @@ export function PanelShark({ id, mood = 'listen', talk = false, look = [0, 0], d
 }
 
 // meters[i] 0-100, spot: only this shark is lit, lean: this shark moves in on you (a question),
-// marks[i]: 'in' | 'almost', doors: the entrance.
-export function Arena({ moods = [], meters = null, speak = null, spot = null, marks = [], doors = false, bubbles = true, gain = null, lean = null, class: cls = '' }) {
+// marks[i]: 'in' | 'almost', doors: the entrance, time: {who, n, k} = this shark just added n seconds.
+export function Arena({ moods = [], meters = null, speak = null, spot = null, marks = [], doors = false, bubbles = true, gain = null, time = null, lean = null, class: cls = '' }) {
   const talking = speak?.who;
   // The mouth moves about as long as the line takes to say.
   const [mouth, setMouth] = useState(false);
@@ -119,6 +119,7 @@ export function Arena({ moods = [], meters = null, speak = null, spot = null, ma
           return html`<div key=${p.id} class=${cx('relative transition-[opacity,transform] duration-500', dim && 'opacity-35', spot === i ? 'scale-[1.06]' : lean === i ? 'z-[1] scale-[1.07]' : lean !== null && 'scale-[.97]')} style=${{ transformOrigin: '50% 100%' }}>
             ${marks[i] && html`<span class=${cx('shelf-pop absolute inset-x-0 z-10 mx-auto w-fit whitespace-nowrap rounded-xl px-3 py-1 font-display text-[16px] font-black ring-[3px] ring-[#111a35] md:text-[21px]', bubbles ? 'top-[54%]' : '-top-2', marks[i] === 'in' ? 'bg-gold text-[#111a35]' : 'bg-white text-muted')} style=${{ rotate: `${[-5, 2, 5][i]}deg` }}>${marks[i] === 'in' ? 'אני בפנים!' : 'כמעט'}</span>`}
             ${gain && gain.who === i && html`<span key=${gain.k} class=${cx('gain-up absolute inset-x-0 top-6 z-10 mx-auto w-fit rounded-full px-2.5 py-0.5 font-display text-[17px] font-black text-white', gain.n > 0 ? 'bg-brand-600' : 'bg-error')} dir="ltr">${gain.n > 0 ? '+' : ''}${gain.n}</span>`}
+            ${time && time.who === i && html`<span key=${`t${time.k}`} class="time-up absolute inset-x-0 top-[38%] z-10 mx-auto flex w-fit items-center gap-1 whitespace-nowrap rounded-full bg-gold px-2.5 py-1 font-display text-[14px] font-black text-[#111a35] ring-2 ring-[#111a35] md:text-[17px]"><${Icon} name="clock" size=${16} /><span dir="ltr">+${time.n}</span> שניות</span>`}
             <${PanelShark} id=${p.id} mood=${moods[i] || 'listen'} talk=${mouth && talking === i} look=${look} delay=${i * 700} />
             <div class="mt-1 text-center">
               ${m != null && html`<span class="mx-auto mt-1.5 block h-3 w-[90%] max-w-[160px] overflow-hidden rounded-full bg-[#0a1230] ring-2 ring-white/60" role="meter" aria-valuenow=${m} aria-valuemin="0" aria-valuemax="100" aria-label=${`מד העניין של כריש ${i + 1} מתוך 3`}><span class="block h-full w-full rounded-full bg-gold transition-transform duration-700 ease-out" style=${{ transform: `scaleX(${m / 100})`, transformOrigin: 'right' }}></span></span>`}

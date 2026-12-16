@@ -5,7 +5,7 @@
 // The partner is on screen in every single moment, with something useful to say.
 import { html, useState, useEffect, useRef, Icon, cx, confetti } from './lib.js';
 import { Button, SharkAvatar } from './components.js';
-import { BEATS, SHOW, REACT, METER, PANEL, NEEDS, FILLS, asksOf } from './data.js';
+import { BEATS, SHOW, REACT, METER, CLOCK, PANEL, NEEDS, FILLS, asksOf } from './data.js';
 import { Arena } from './arena.js';
 import { Says } from './pitch.js';
 import { shareCard, shareText } from './sharecard.js';
@@ -16,6 +16,7 @@ const WORD_MS = 330;
 const ORDER = [2, 1, 0]; // who decides first; the suspicious one is last
 const beatOf = (id) => BEATS.find((b) => b.id === id);
 const clamp = (n) => Math.max(0, Math.min(100, n));
+const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const moodOf = (i, m) => (m >= METER.in ? 'smile' : m >= 52 ? 'listen' : ['doubt', 'stern', 'listen'][i]);
 
 function SoundButton() {
@@ -23,14 +24,25 @@ function SoundButton() {
   return html`<button type="button" onClick=${() => (setSound(!on), setOn(!on))} aria-pressed=${on} aria-label=${on ? 'להשתיק' : 'להפעיל צליל'} title=${on ? 'להשתיק' : 'להפעיל צליל'} class="grid h-8 w-8 place-items-center rounded-full bg-white text-ink ring-1 ring-line hover:text-brand-600 cursor-pointer"><${Icon} name=${on ? 'volume-2' : 'volume-x'} size=${18} /></button>`;
 }
 
-export function Stage({ a, lines, round = 0, onDone }) {
+// The clock on the edge of the panel: big, and it says when somebody added time.
+function Clock({ left, plus, hurry, waits }) {
+  return html`<div class="absolute inset-x-0 -top-[23px] z-20 mx-auto w-fit"><div role="timer" aria-label=${`נשארו ${left} שניות`} class=${cx('flex items-center gap-2 rounded-full bg-[#111a35] py-1 pe-4 ps-3 text-white ring-[3px]', hurry ? 'clock-hurry ring-error' : 'ring-gold')}>
+    <${Icon} name="clock" size=${20} class=${hurry ? 'text-white' : 'text-gold'} />
+    <b dir="ltr" class="min-w-[3ch] text-center font-display text-[25px] font-black leading-[1.25] tabular-nums">${mmss(left)}</b>
+    ${waits && html`<span class="text-[13px] font-bold">השעון מחכה לך</span>`}
+    ${plus && html`<span key=${plus.k} dir="ltr" class="time-up absolute -end-[58px] top-1.5 rounded-full bg-gold px-2.5 py-0.5 font-display text-[18px] font-black text-[#111a35]">+${plus.n}</span>`}
+  </div></div>`;
+}
+
+// past = a finished round: coming back to this screen shows how it ended. hold = the "?" is open, the clock waits.
+export function Stage({ a, lines, round = 0, past = null, hold = false, onAgain, onDone }) {
   const asks = useRef(asksOf(a, round)).current;
   const said = useRef({}); // the answers worth keeping: they fill the free chapters (known.js)
-  const [doors, setDoors] = useState(true);
-  const [at, setAt] = useState(0); // index in SHOW; SHOW.length = the decisions
+  const [doors, setDoors] = useState(!past);
+  const [at, setAt] = useState(past ? SHOW.length : 0); // index in SHOW; SHOW.length = the decisions
   const [n, setN] = useState(0); // words already spoken
   const [run, setRun] = useState(false);
-  const [meters, setMeters] = useState([METER.start, METER.start, METER.start]);
+  const [meters, setMeters] = useState(past ? past.meters : [METER.start, METER.start, METER.start]);
   const [gain, setGain] = useState(null);
   const [speak, setSpeak] = useState(null);
   const [ph, setPh] = useState('line'); // line | choose | push | won | stay
@@ -38,10 +50,16 @@ export function Stage({ a, lines, round = 0, onDone }) {
   const [tip, setTip] = useState(false); // the partner marked the strongest answer
   const [own, setOwn] = useState(null); // a text = answering in own words
   const [saves, setSaves] = useState(0);
-  const [marks, setMarks] = useState([]);
+  const [marks, setMarks] = useState(past ? past.ins.map((x) => (x ? 'in' : 'almost')) : []);
   const [spot, setSpot] = useState(null);
-  const [decided, setDecided] = useState(false);
+  const [decided, setDecided] = useState(!!past);
   const [wow, setWow] = useState(null);
+  const [left, setLeft] = useState(CLOCK.start); // seconds on the clock
+  const [extra, setExtra] = useState(past?.extra || 0); // seconds the sharks added
+  const [plus, setPlus] = useState(null);
+  const [started, setStarted] = useState(false);
+  const [waits, setWaits] = useState(false); // low, already got more here: the clock waits
+  const rescued = useRef(-1);
 
   const item = SHOW[at];
   const isLine = typeof item === 'string';
@@ -58,7 +76,31 @@ export function Stage({ a, lines, round = 0, onDone }) {
   };
   const addTo = (i, v) => add([0, 1, 2].map((k) => (k === i ? v : 0)), i);
 
+  const give = (w, sec) => {
+    setLeft((x) => x + sec);
+    setExtra((x) => x + sec);
+    setPlus({ who: w, n: sec, k: Date.now() });
+    play('time');
+  };
+  const ticking = started && !end && !waits && !hold && !(item === 'close' && spoken);
   useEffect(() => {
+    if (!ticking) return;
+    const id = setInterval(() => document.hidden || setLeft((x) => Math.max(0, x - 1)), 1000);
+    return () => clearInterval(id);
+  }, [ticking]);
+  useEffect(() => {
+    if (!ticking || left > 10) return;
+    if (left > CLOCK.low) return play('tick');
+    if (rescued.current === at) return setWaits(true);
+    rescued.current = at;
+    // During a question the question itself stays in the bubble.
+    const w = q ? who : 1;
+    if (!q) setSpeak({ who: w, t: `לא עוצרים באמצע. קיבלת עוד ${CLOCK.rescue} שניות.` });
+    give(w, CLOCK.rescue);
+  }, [left, ticking]);
+
+  useEffect(() => {
+    if (past) return;
     play('door');
     const a1 = setTimeout(() => setSpeak({ who: 1, t: 'הדלת נפתחה. יש לך דקה.' }), 900);
     const a2 = setTimeout(() => setDoors(false), 1900);
@@ -74,7 +116,8 @@ export function Stage({ a, lines, round = 0, onDone }) {
   useEffect(() => {
     if (!spoken) return;
     const r = REACT[item];
-    setSpeak({ who: r.who, t: r.t });
+    setSpeak({ who: r.who, t: r.time ? `${r.t} קיבלת עוד ${r.time} שניות.` : r.t });
+    if (r.time) give(r.who, r.time);
     setWow(r.mood ? { who: r.who, mood: r.mood } : null);
     add(r.gain, r.who);
     play('nod');
@@ -85,6 +128,7 @@ export function Stage({ a, lines, round = 0, onDone }) {
 
   const next = () => {
     const x = SHOW[at + 1];
+    setWaits(false);
     if (q && pick && (pick.k === 'strong' || pick.own)) said.current[FILLS[round % 2][who]] = { t: pick.t };
     setAt(at + 1);
     setN(0);
@@ -105,7 +149,10 @@ export function Stage({ a, lines, round = 0, onDone }) {
   };
   const answer = (o) => {
     setPick(o);
-    setSpeak({ who, t: o.re });
+    const good = o.k === 'strong';
+    setSpeak({ who, t: good ? `${o.re} קיבלת עוד ${CLOCK.strong} שניות.` : o.re });
+    setWaits(false);
+    if (good) give(who, CLOCK.strong);
     addTo(who, METER[o.k]);
     play(o.k === 'strong' ? 'up' : 'down');
     setPh(o.k === 'strong' ? 'won' : 'push');
@@ -119,7 +166,9 @@ export function Stage({ a, lines, round = 0, onDone }) {
   const save = () => {
     setSaves(saves + 1);
     addTo(who, METER.saved[pick.k]);
-    setSpeak({ who, t: 'עכשיו הבנתי. זה כבר משהו אחר.' });
+    setSpeak({ who, t: `עכשיו הבנתי. קיבלת עוד ${CLOCK.saved} שניות.` });
+    setWaits(false);
+    give(who, CLOCK.saved);
     play('up');
     setPick({ ...strong, saved: true });
     setPh('won');
@@ -149,7 +198,7 @@ export function Stage({ a, lines, round = 0, onDone }) {
 
   const press = () => {
     if (run) return setN(words.length);
-    if (!spoken) return setRun(true);
+    if (!spoken) return (setStarted(true), setRun(true));
     next();
   };
   // Enter or space = the main button, so it can be presented without the mouse.
@@ -182,9 +231,10 @@ export function Stage({ a, lines, round = 0, onDone }) {
 
   return html`<div class="mx-auto flex min-h-full max-w-[900px] flex-col justify-center px-3 py-3 md:px-8">
     <div class="relative mx-auto w-full max-w-[740px]">
-      <${Arena} moods=${moods} meters=${meters} speak=${speak} lean=${q && ph !== 'won' && ph !== 'stay' ? who : null} spot=${end && !decided ? spot : null} marks=${marks} doors=${doors} gain=${gain} />
+      <${Arena} moods=${moods} meters=${meters} speak=${speak} lean=${q && ph !== 'won' && ph !== 'stay' ? who : null} spot=${end && !decided ? spot : null} marks=${marks} doors=${doors} gain=${gain} time=${plus} />
     </div>
-    <section class="relative z-10 mx-auto mt-2.5 w-full max-w-[820px] rounded-3xl bg-white p-3.5 shadow-[0_18px_40px_-22px_rgba(45,62,102,.6)] ring-2 ring-brand-600 md:p-4">
+    <section class=${cx('relative z-10 mx-auto w-full max-w-[820px] rounded-3xl bg-white p-3.5 shadow-[0_18px_40px_-22px_rgba(45,62,102,.6)] ring-2 ring-brand-600 md:p-4', end ? 'mt-2.5' : 'mt-4 !pt-7')}>
+      ${!end && html`<${Clock} left=${left} plus=${plus} hurry=${started && left <= 10} waits=${waits} />`}
       <div class="mb-3 flex items-center gap-3">
         <span class="relative shrink-0"><span key=${face} class="pop-in block"><${SharkAvatar} size=${56} mood=${face} /></span><span class="absolute -bottom-1.5 start-1/2 translate-x-1/2 whitespace-nowrap rounded-full bg-ink px-2 py-0.5 text-[10.5px] font-bold text-white">השותף שלך</span></span>
         <p key=${partner} role="status" class="slide-in min-w-0 rounded-2xl rounded-ss-sm bg-brand-50 px-3.5 py-2 text-[16px] font-semibold leading-snug text-brand-900 ring-1 ring-brand-200 md:text-[17px]">${partner}</p>
@@ -226,7 +276,9 @@ export function Stage({ a, lines, round = 0, onDone }) {
 
       ${end && html`<div class="flex min-h-[70px] flex-wrap items-center justify-between gap-3">
         <p class="font-display text-[22px] font-black leading-snug md:text-[26px]">${!decided ? 'הם מחליטים...' : ins.some(Boolean) ? `${ins.filter(Boolean).length} מתוך 3 בפנים.` : 'עוד תשובה אחת, והם בפנים.'}</p>
-        ${decided && html`<${Button} data-go onClick=${() => onDone({ meters, ins, saves, round }, said.current)} class="max-md:w-full">ומה עכשיו?<${Icon} name="arrow-left" size=${20} /><//>`}
+        ${decided && extra > 0 && html`<span class="inline-flex items-center gap-1.5 rounded-full bg-[#fdf6e6] px-3 py-1.5 text-[15px] font-bold ring-1 ring-gold"><${Icon} name="clock" size=${17} />הם הוסיפו לך ${extra} שניות</span>`}
+        ${past && html`<${Button} variant="text" onClick=${onAgain}>להציג שוב<//>`}
+        ${decided && html`<${Button} data-go onClick=${() => onDone({ meters, ins, saves, round, extra }, said.current)} class="max-md:w-full">ומה עכשיו?<${Icon} name="arrow-left" size=${20} /><//>`}
       </div>`}
     </section>
     <div class="mt-2 flex h-8 items-center justify-center gap-2.5 text-[13.5px] font-semibold text-muted"><${SoundButton} />${isLine && html`<span>אומרים בקול, בקצב של המילים. לא מקליטים.</span>`}</div>
@@ -237,15 +289,15 @@ export function Stage({ a, lines, round = 0, onDone }) {
 // the system builds). Below: the shark on WhatsApp, a card to share, another round, the whole pitch ----------
 const ALL_NEEDS = NEEDS.flatMap((n, k) => n.items.map((x, i) => ({ ...x, k, i })));
 const Need = ({ x, on }) => html`<li class=${cx('flex min-h-[34px] items-center gap-2.5 text-[16px] font-bold leading-tight', on ? 'rise' : 'opacity-0')} style=${{ animationDelay: `${350 + x.i * 380}ms` }}><span class="h-5 w-5 shrink-0 rounded-[6px] border-2 border-dashed border-brand-600/70 bg-white"></span>${x.t}</li>`;
-export function Result({ a, lines, game, wa, onWa, onNext, onAgain }) {
+export function Result({ a, lines, game, wa, seen, onSeen, onWa, onNext, onAgain }) {
   const [copied, setCopied] = useState(false);
   const [card, setCard] = useState(null);
   const scene = useRef();
   const count = game.ins.filter(Boolean).length;
-  const [at, setAt] = useState(-1); // who is talking (index in NEEDS); NEEDS.length = all 12 are out
+  const [at, setAt] = useState(seen ? NEEDS.length : -1); // who is talking (index in NEEDS); NEEDS.length = all 12 are out
   const all = at >= NEEDS.length;
   useEffect(() => {
-    if (all) return;
+    if (all) return onSeen();
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return setAt(NEEDS.length);
     const id = setTimeout(() => setAt(at + 1), at < 0 ? 900 : 3700);
     return () => clearTimeout(id);

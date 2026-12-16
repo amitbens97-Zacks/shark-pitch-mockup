@@ -222,9 +222,14 @@
       @keyframes doorL { to { transform: translateX(-101%); } }
       .gain-up { animation: gainUp 1.5s ease-out forwards; }
       @keyframes gainUp { 0% { opacity: 0; transform: translateY(14px) scale(.7); } 20% { opacity: 1; transform: scale(1.15); } 70% { opacity: 1; transform: translateY(-10px); } 100% { opacity: 0; transform: translateY(-24px); } }
+      .land-in { animation: landIn .5s cubic-bezier(.22, 1, .36, 1) backwards; }
+      @keyframes landIn { from { opacity: 0; transform: translateY(26px) scale(.8); } to { opacity: 1; transform: none; } }
+      .time-up { animation: gainUp 1.9s ease-out .35s both; }
+      .clock-hurry { animation: clockHurry 1s ease-in-out infinite; }
+      @keyframes clockHurry { 0%, 100% { transform: none; } 50% { transform: scale(1.07); } }
       .ring-in { animation: ringIn .6s cubic-bezier(.22, 1, .36, 1) backwards; }
       @keyframes ringIn { from { opacity: 0; transform: scale(1.35); } to { opacity: 1; transform: none; } }
-      .rail-fill { animation: railFill 5.2s linear both; transform-origin: right; }
+      .rail-fill { animation: railFill 4.2s linear both; transform-origin: right; }
       @keyframes railFill { from { transform: scaleX(0); } to { transform: none; } }
       /* WhatsApp's own colors, only inside the bot preview (it shows WhatsApp itself). */
       .wa-screen { background-color: #ece5dd; background-image: radial-gradient(rgba(45, 62, 102, .05) 1px, transparent 1px); background-size: 14px 14px; }
@@ -270,7 +275,7 @@
       // makes the browser always fetch the current modules.
       (function () {
         var v = Date.now(), imports = {};
-        ['components', 'data', 'devnotes', 'explain', 'lib', 'main', 'pitch', 'check', 'deal', 'bot', 'arena', 'studio', 'stage', 'ideas', 'known', 'wa', 'sound', 'sharecard', 'preview', 'viewswitch'].forEach(function (m) {
+        ['components', 'data', 'devnotes', 'explain', 'lib', 'main', 'pitch', 'check', 'deal', 'bot', 'arena', 'studio', 'stage', 'ideas', 'known', 'wa', 'sound', 'sharecard', 'preview', 'allview', 'viewswitch'].forEach(function (m) {
           var url = new URL('./src/' + m + '.js', location.href).href;
           imports[url] = url + '?v=' + v;
         });

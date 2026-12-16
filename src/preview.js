@@ -1,12 +1,14 @@
 // The partner's offer (Amit 16.12): everything the system builds, shown one by one, for 1 ₪; the payment opens on
 // this same screen (PayDialog in deal.js). A rail of 12 products (steps 3-14, the same 12 the sharks asked for);
 // the open one shows what the pitch gave (from), the finished product as a simulation, and what gets developed
-// in that step. It plays by itself until touched. All the simulations are the demo's (persona.md).
+// in that step. It plays by itself until touched,
+// and ends on one screen with all 12 together (allview.js, Amit 16.12). All the simulations are the demo's (persona.md).
 // extra = what is NOT in the 1 ₪: said right there, never only in the small print.
 import { html, useState, useEffect, Icon, cx, money } from './lib.js';
 import { SharkAvatar } from './components.js';
 import { HERO, LADDER, NEEDS, PRICE, REMINDER, FIRST_CHARGE, isDemoField } from './data.js';
 import { Sim } from './pitch.js';
+import { AllView } from './allview.js';
 
 // The rail speaks in the sharks' own words, so it is clearly the same 12 things.
 const ASKED = Object.fromEntries(NEEDS.flatMap((n) => n.items.map((x) => [x.step, x.t])));
@@ -115,13 +117,16 @@ function PriceCard({ name, onPay, onLater }) {
   </aside>`;
 }
 
-export function BigOffer({ a, onPay, onLater }) {
-  const [at, setAt] = useState(0);
-  const [auto, setAuto] = useState(true);
+const ALL = BUILT.length; // the last stop of the rail: everything on one screen
+export function BigOffer({ a, seen, onSeen, onPay, onLater }) {
+  const [at, setAt] = useState(seen ? ALL : 0);
+  const [auto, setAuto] = useState(!seen);
+  const whole = at === ALL;
   const it = BUILT[at];
   useEffect(() => {
+    if (whole) return onSeen();
     if (!auto || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    const id = setTimeout(() => setAt((x) => (x + 1) % BUILT.length), 5200);
+    const id = setTimeout(() => setAt((x) => x + 1), 4200);
     return () => clearTimeout(id);
   }, [at, auto]);
   // Keep the open product in view on the phone's rail (sideways only).
@@ -130,21 +135,31 @@ export function BigOffer({ a, onPay, onLater }) {
     const b = rail?.querySelector('[aria-selected="true"]');
     if (b && rail.scrollWidth > rail.clientWidth) rail.scrollBy({ left: b.getBoundingClientRect().left - rail.getBoundingClientRect().left - rail.clientWidth / 2 + b.offsetWidth / 2, behavior: 'smooth' });
   }, [at]);
-  const open = (k) => (setAuto(false), setAt((k + BUILT.length) % BUILT.length));
+  const open = (k) => (setAuto(false), setAt(k));
+  const again = () => (setAt(0), setAuto(true));
   return html`<div class="mx-auto max-w-[1280px] px-4 py-5 max-md:pb-28 md:px-7">
     <div class="mb-4 flex items-center gap-4">
       <${SharkAvatar} size=${84} mood="happy" />
       <div class="min-w-0">
-        <h1 class="fb-h1 text-[27px] leading-tight md:text-[38px]">כל מה שהם ביקשו, <span class="fb-marker">ב-1 ₪</span></h1>
-        <p class="mt-1 text-[16px] text-ink-2 md:text-[17px]">אני בונה איתך את כל ה-12, מהפיץ' שכבר יש לנו.${!isDemoField(a) && ' ההדמיות כאן הן של יואב, מאמן כדורגל.'}</p>
+        <h1 key=${whole} class=${cx('fb-h1 text-[27px] leading-tight md:text-[38px]', whole && 'pop-in')}>${whole ? 'הכול ביחד,' : 'כל מה שהם ביקשו,'} <span class="fb-marker">ב-1 ₪</span></h1>
+        <p class="mt-1 text-[16px] text-ink-2 md:text-[17px]">${whole ? 'כל ה-12 על מסך אחד. נגיעה פותחת כל אחד מהם.' : 'אני בונה איתך את כל ה-12, מהפיץ\' שכבר יש לנו.'}${!isDemoField(a) && ' ההדמיות כאן הן של יואב, מאמן כדורגל.'}</p>
       </div>
+      ${whole && html`<button type="button" onClick=${again} class="ms-auto inline-flex shrink-0 items-center gap-1.5 text-[15px] font-bold text-brand-600 hover:underline cursor-pointer max-md:hidden"><${Icon} name="rotate-ccw" size=${16} />לראות שוב אחד אחד</button>`}
     </div>
+    ${whole
+      ? html`<div key="all" class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_272px]">
+          <${AllView} items=${BUILT} asked=${ASKED} onOpen=${open} />
+          <${PriceCard} name=${a.name} onPay=${onPay} onLater=${onLater} />
+          <button type="button" onClick=${again} class="inline-flex items-center justify-center gap-1.5 text-[15px] font-bold text-brand-600 md:hidden"><${Icon} name="rotate-ccw" size=${16} />לראות שוב אחד אחד</button>
+        </div>`
+      : html`
     <div class="grid items-start gap-4 md:grid-cols-[196px_minmax(0,1fr)] lg:grid-cols-[196px_minmax(0,1fr)_272px]">
       <div data-rail role="tablist" aria-label="מה ייבנה" class="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 md:mx-0 md:flex-col md:gap-0.5 md:overflow-visible md:px-0">
         ${BUILT.map((b, k) => html`<button key=${b.step} type="button" role="tab" aria-selected=${k === at} onClick=${() => open(k)} class=${cx('relative flex shrink-0 items-center gap-2 overflow-hidden rounded-xl px-3 py-2 text-start text-[15px] font-bold cursor-pointer md:py-[7px]', k === at ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-line hover:bg-brand-50 md:bg-transparent md:ring-0')}>
           <${Icon} name=${b.icon} size=${18} class=${k === at ? '' : 'text-brand-600'} /><span class="whitespace-nowrap">${ASKED[b.step]}</span><${Icon} name="check" size=${16} class=${cx('ms-auto max-md:hidden', k === at ? 'text-white' : 'text-brand-600')} />
           ${k === at && auto && html`<span key=${at} class="rail-fill absolute inset-x-0 bottom-0 h-[3px] bg-gold"></span>`}
         </button>`)}
+        <button type="button" role="tab" aria-selected="false" onClick=${() => open(ALL)} class="flex shrink-0 items-center gap-2 rounded-xl bg-white px-3 py-2 text-start text-[15px] font-bold text-brand-600 ring-[1.5px] ring-brand-600 hover:bg-brand-50 cursor-pointer md:mt-1.5 md:py-[7px]"><${Icon} name="layout-grid" size=${18} /><span class="whitespace-nowrap">הכול במסך אחד</span></button>
       </div>
       <section class="relative flex min-h-[500px] min-w-0 flex-col rounded-3xl bg-[#eef3fd] p-4 ring-1 ring-brand-200 md:p-5" onPointerDown=${() => setAuto(false)}>
         <div key=${`h${at}`} class="rise mb-3 flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
@@ -156,7 +171,7 @@ export function BigOffer({ a, onPay, onLater }) {
         ${it.extra && html`<p class="rise mt-3 rounded-xl bg-warn-50 px-3 py-2 text-[14px] font-semibold text-warn">${it.extra}</p>`}
       </section>
       <div class="md:max-lg:col-span-2"><${PriceCard} name=${a.name} onPay=${onPay} onLater=${onLater} /></div>
-    </div>
+    </div>`}
     <div class="pb-safe fixed inset-x-0 bottom-0 z-20 flex items-center gap-3 border-t border-line bg-white px-4 py-2.5 md:hidden">
       <span class="leading-tight"><b class="block font-display text-[20px] font-black">הכול ב-1 ₪</b><span class="text-[12px] text-muted">אחר כך ${PRICE.month} ₪ לחודש</span></span>
       <button type="button" onClick=${onPay} class="fb-btn fb-btn-primary fb-btn-pencil ms-auto !h-12 !px-6 !text-[17px] cursor-pointer">להתחיל</button>
