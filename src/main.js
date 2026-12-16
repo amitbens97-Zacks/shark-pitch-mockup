@@ -1,15 +1,15 @@
-// "הפיץ' לכריש" mockup: the pitch to the sharks with one shark on your side, the base (free chapters 1-2), and at the end of
-// step 5 the plan, the month, the WhatsApp bot and the deal.
+// "הפיץ' לכריש" mockup: signup → the pitch to the sharks with one shark on your side → what a successful business
+// needs → the partner's offer (all of it for 1 ₪, payment on the same screen) → the steps, already filled.
 // Link params: ?screen=<id> (see JUMPS in devnotes.js), ?embed = phone layout.
 // Shift+D opens the developer notes and the jumps. "?" in the top bar = the shark's explanation.
 import { html, render, useState, useEffect, useRef, Icon, cx } from './lib.js';
 import { Logo, Toast, PartnerBubble } from './components.js';
 import { EXPLAIN, ExplainButton, SharkTalk } from './explain.js';
-import { Start, Build, Think, Prep, Signup, NoBiz } from './pitch.js';
-import { Preview } from './preview.js';
+import { Start, Build, Think, Prep, NoBiz } from './pitch.js';
+import { BigOffer } from './preview.js';
 import { Stage, Result } from './stage.js';
 import { Home, Step2, Step3, Step4, Step5, Finish, fireStep } from './check.js';
-import { Plan, Month, Deal, Pay, Welcome } from './deal.js';
+import { Plan, Month, Deal, PayDialog, Welcome } from './deal.js';
 import { Bot } from './bot.js';
 import { DevPanel } from './devnotes.js';
 import { WaDialog } from './wa.js';
@@ -19,11 +19,13 @@ import { EMBED, IS_PHONE, readView, saveView, writeHandoff, takeHandoff, applyPh
 
 const params = new URLSearchParams(location.search);
 const ACT = {
-  pitch: 1, q: 1, write: 1, prep: 1, stage: 1, result: 1, preview: 1, nobiz: 1, signup: 1,
-  home: 2, s2: 2, s3: 2, s4: 2, s5: 2,
-  plan: 3, month: 3, bot: 3, deal: 3, pay: 3, welcome: 3,
+  pitch: 1, nobiz: 1, q: 1, write: 1, prep: 1, stage: 1, result: 1,
+  offer: 2, welcome: 2,
+  home: 3, s2: 3, s3: 3, s4: 3, s5: 3, plan: 3, month: 3, bot: 3, deal: 3,
 };
-const ACT_NAME = { 1: 'הפיץ\' שלך לכרישים', 2: 'הבסיס של העסק · פרקים 1-2', 3: 'סוף שלב 5 · ההצעה של הכריש' };
+const ACT_NAME = { 1: 'הפיץ\' שלך לכרישים', 2: 'ההצעה של הכריש', 3: 'בונים את העסק' };
+// Windows that open on top of a screen, and names from older links.
+const ALIAS = { wa: 'result', pay: 'offer', later: 'home', preview: 'offer', signup: 'pitch' };
 const STEP_SCREEN = { 2: 's2', 3: 's3', 4: 's4', 5: 's5' };
 
 // The demo's answers (yoav), used when jumping into the middle.
@@ -49,7 +51,7 @@ const EMPTY = { a: {}, lines: null, game: null, said: {}, edits: {}, wa: false, 
 
 function App({ view: shellView, onViewChange }) {
   const handoff = useRef(takeHandoff()).current;
-  const start = handoff?.screen || (ACT[params.get('screen')] || ['later', 'wa'].includes(params.get('screen')) ? params.get('screen') : 'pitch');
+  const start = handoff?.screen || (ACT[params.get('screen')] || ALIAS[params.get('screen')] ? params.get('screen') : 'pitch');
   const [screen, setScreen] = useState('pitch');
   const [s, setS] = useState(EMPTY);
   const set = (patch) => setS((x) => ({ ...x, ...patch }));
@@ -60,6 +62,7 @@ function App({ view: shellView, onViewChange }) {
   const [toast, setToast] = useState(null);
   const [dev, setDev] = useState(false);
   const [wa, setWa] = useState(false); // the WhatsApp window
+  const [pay, setPay] = useState(false); // the payment, on top of the offer
   const [waMsgs, setWaMsgs] = useState([]);
   const [explain, setExplain] = useState({ screen: null, n: 0 });
   const screenRef = useRef(screen);
@@ -77,26 +80,29 @@ function App({ view: shellView, onViewChange }) {
     setDev(false);
     setFinish(null);
     setWa(id === 'wa');
+    setPay(id === 'pay');
     setWaMsgs([]);
-    if (id === 'wa') id = 'result';
-    const all = CHECKS.map((c) => c.id);
-    if (['pitch', 'q', 'nobiz'].includes(id)) setS(EMPTY);
-    else if (ACT[id] === 1) setS({ ...EMPTY, a: DEMO_PITCH, lines: DEMO_DATA.lines, game: DEMO_DATA.game, said: DEMO_SAID });
+    const later = id === 'later';
+    id = ALIAS[id] || id;
+    const pitched = { ...EMPTY, a: DEMO_PITCH, lines: DEMO_DATA.lines, game: DEMO_DATA.game, said: DEMO_SAID };
+    if (['pitch', 'nobiz', 'q'].includes(id)) setS(id === 'pitch' ? EMPTY : { ...EMPTY, a: { name: DEMO_PITCH.name } });
+    else if (ACT[id] < 3 || id === 'home') setS(pitched);
     else setS(DEMO_DATA);
-    setDone([]);
+    setDone(['plan', 'month', 'bot', 'deal'].includes(id) ? CHECKS.map((c) => c.id) : []);
+    if (id === 's2') set({ hours: null });
     if (id === 's3') (setDone(['biz']), set({ price: null, basket: [], basketReady: false }));
     if (id === 's4') (setDone(['biz', 'price']), set({ drafts: [] }));
     if (id === 's5') (setDone(['biz', 'price', 'client']), set({ stage: null, goal: null, cash: null }));
-    if (ACT[id] === 3 || id === 'later') setDone(all);
-    setDeal(id === 'later' ? 'later' : 'none');
-    setScreen(id === 'later' ? 'home' : id);
+    // Inside the steps the demo has already paid; the bot and the second offer are for "לא עכשיו".
+    setDeal(later || ['bot', 'deal'].includes(id) ? 'later' : ACT[id] === 3 || id === 'welcome' ? 'paid' : 'none');
+    setScreen(id);
   };
   useEffect(() => jump(start), []);
 
   useEffect(() => {
     window.__flowbizSnapshot = () => ({ screen });
     const q = new URLSearchParams();
-    q.set('screen', screen === 'home' && deal === 'later' ? 'later' : screen);
+    q.set('screen', screen === 'home' && deal !== 'paid' ? 'later' : screen);
     if (EMBED) q.set('embed', '1');
     history.replaceState(null, '', `${location.pathname}?${q}`);
     document.querySelector('main')?.scrollTo(0, 0);
@@ -128,27 +134,28 @@ function App({ view: shellView, onViewChange }) {
   };
   const stepProps = (n) => ({ s, set, onHome: () => go('home'), onFinish: () => finishStep(n) });
 
+  const paid = deal === 'paid';
+  const step6 = () => notify('במערכת: נפתח שלב 6 "שם ולוגו", עם כל מה שכבר בנינו.');
+  const later = () => (setDeal('later'), go('home'), notify('ההצעה נשארת בדף הבית. בלי לחץ.'));
   const body = {
-    pitch: html`<${Start} onStart=${() => go('q')} onNoBiz=${() => go('nobiz')} />`,
-    q: html`<${Build} a=${s.a} setA=${(a) => set({ a })} onDone=${() => go('write')} />`,
+    pitch: html`<${Start} onDone=${(name) => (set({ a: { ...s.a, name } }), go('q'))} />`,
+    q: html`<${Build} a=${s.a} setA=${(a) => set({ a })} onDone=${() => go('write')} onNoBiz=${() => go('nobiz')} />`,
+    nobiz: html`<${NoBiz} onBack=${() => go('q')} />`,
     write: html`<${Think} onDone=${() => (set({ lines: scriptOf(s.a) }), go('prep'))} />`,
     prep: html`<${Prep} lines=${s.lines} setLines=${(lines) => set({ lines })} onEdit=${() => go('q')} onNext=${() => go('stage')} />`,
     stage: html`<${Stage} key=${s.round} a=${s.a} lines=${s.lines} round=${s.round || 0} onDone=${(game, said) => (set({ game, said: { ...s.said, ...said } }), go('result'))} />`,
-    result: html`<${Result} a=${s.a} lines=${s.lines} game=${s.game} wa=${s.wa} onWa=${() => setWa(true)} onAgain=${() => (set({ round: (s.round || 0) + 1 }), go('stage'))} onNext=${() => go('preview')} />`,
-    preview: html`<${Preview} a=${s.a} onNext=${() => go('signup')} />`,
-    nobiz: html`<${NoBiz} onBack=${() => go('pitch')} />`,
-    signup: html`<${Signup} onDone=${() => go('home')} />`,
-    home: html`<${Home} s=${s} onWa=${() => setWa(true)} done=${done} deal=${deal} onOpen=${(n) => go(STEP_SCREEN[n])} onDeal=${() => go(done.length === CHECKS.length && deal === 'later' ? 'deal' : 'plan')} />`,
+    result: html`<${Result} a=${s.a} lines=${s.lines} game=${s.game} wa=${s.wa} onWa=${() => setWa(true)} onAgain=${() => (set({ round: (s.round || 0) + 1 }), go('stage'))} onNext=${() => go('offer')} />`,
+    offer: html`<${BigOffer} a=${s.a} onPay=${() => setPay(true)} onLater=${later} />`,
+    welcome: html`<${Welcome} s=${s} hours=${hours} done=${done} onNext=${() => (done.length < CHECKS.length ? go('s2') : step6())} onHome=${() => go('home')} />`,
+    home: html`<${Home} s=${s} onWa=${() => setWa(true)} done=${done} deal=${deal} onOpen=${(n) => go(STEP_SCREEN[n])} onStep6=${step6} onDeal=${() => go(done.length === CHECKS.length ? 'deal' : 'offer')} />`,
     s2: html`<${Step2} ...${stepProps(2)} />`,
     s3: html`<${Step3} ...${stepProps(3)} />`,
     s4: html`<${Step4} ...${stepProps(4)} />`,
     s5: html`<${Step5} ...${stepProps(5)} />`,
     plan: html`<${Plan} s=${s} onNext=${() => go('month')} />`,
-    month: html`<${Month} s=${s} hours=${hours} setHours=${setHours} onNext=${() => go('bot')} />`,
+    month: html`<${Month} s=${s} hours=${hours} setHours=${setHours} paid=${paid} onNext=${() => (paid ? (go('home'), step6()) : go('bot'))} />`,
     bot: html`<${Bot} s=${s} onNext=${() => go('deal')} />`,
-    deal: html`<${Deal} name=${bizOf(s).name} hours=${hours} price=${s.price} onShake=${() => go('pay')} onLater=${() => (setDeal('later'), go('home'), notify('ההצעה נשארת בדף הבית. בלי לחץ.'))} />`,
-    pay: html`<${Pay} onPaid=${() => (setDeal('paid'), go('welcome'))} onBack=${() => go('deal')} />`,
-    welcome: html`<${Welcome} s=${s} hours=${hours} onHome=${() => go('home')} />`,
+    deal: html`<${Deal} name=${bizOf(s).name} hours=${hours} price=${s.price} onShake=${() => setPay(true)} onLater=${later} />`,
   }[screen];
 
   const act = ACT[screen];
@@ -183,6 +190,7 @@ function App({ view: shellView, onViewChange }) {
     </div>
     ${finish && html`<${Finish} n=${finish} done=${done} onNext=${afterFinish} onHome=${() => (setFinish(null), go('home'))} />`}
     ${wa && s.lines && html`<${WaDialog} s=${s} on=${s.wa} msgs=${waMsgs} setMsgs=${setWaMsgs} onAdd=${() => set({ wa: true })} onClose=${() => setWa(false)} />`}
+    ${pay && html`<${PayDialog} onPaid=${() => (setPay(false), setDeal('paid'), go('welcome'))} onClose=${() => setPay(false)} />`}
     <${Toast} toast=${toast} />
     <${DevPanel} open=${dev} onClose=${() => setDev(false)} onJump=${jump} />
   </div>`;

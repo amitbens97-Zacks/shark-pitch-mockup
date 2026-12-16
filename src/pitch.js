@@ -1,8 +1,6 @@
-// Act 1, the entry (before signup): the visitor pitches to the sharks, with one shark on their side.
-// start → a name and 5 questions (own words for the field; smart suggestions and sharpening for "למי" and
-// "הבעיה", ideas.js), the partner writing the spoken script beside them → prep room → the stage and the
-// decisions (stage.js) → the gallery of what will be built (preview.js) → signup → the base (act 2).
-// Before signup we don't know how to address the visitor, so the texts here are gender-neutral.
+// Act 1: signup first (Amit 16.12), with the three sharks beside it → 5 questions (own words for the field; smart
+// suggestions and sharpening for "למי" and "הבעיה", ideas.js), the partner writing the spoken script beside them
+// → prep room → the stage and what the sharks say is needed (stage.js) → the offer (preview.js).
 import { html, useState, useEffect, Icon, PencilCheck, cx } from './lib.js';
 import { Button, SharkAvatar, Dots, InlineEdit } from './components.js';
 import { PITCH_Q, DEMO_PITCH, BEATS, scriptOf, isDemoField, WRITING, CHECKS } from './data.js';
@@ -31,21 +29,37 @@ export const Whisper = ({ children, mood = 'calm', class: cls = '' }) => html`<p
   <span key=${children} class="slide-in rounded-2xl rounded-ss-sm bg-brand-50 px-3.5 py-2 text-[17px] font-semibold leading-snug text-brand-900 ring-1 ring-brand-200">${children}</span>
 </p>`;
 
-// ---------- the start ----------
-export function Start({ onStart, onNoBiz }) {
+// ---------- the start = the signup ----------
+const FIELD = 'h-12 w-full rounded-xl border-[1.5px] border-line bg-white px-4 text-[17px] focus:border-brand-600 focus:outline-none';
+export function Start({ onDone }) {
+  const [how, setHow] = useState(null); // google | mail
+  const [name, setName] = useState('');
+  const pick = (h) => (setHow(h), setName(h === 'google' ? DEMO_PITCH.name : ''));
+  const way = 'flex h-[52px] items-center justify-center gap-2.5 rounded-xl bg-white text-[17px] font-bold ring-[1.5px] ring-line hover:ring-brand-600 cursor-pointer';
   return html`<div class="mx-auto grid min-h-full max-w-[1180px] items-center gap-6 px-4 py-5 md:grid-cols-[0.9fr_1.1fr] md:gap-10 md:px-8">
     <div>
       <p class="fb-eyebrow mb-2 max-md:hidden">FlowBiz · השותף העסקי שלך</p>
       <h1 class="fb-h1 mb-4 text-[31px] leading-[1.14] md:text-[46px]">3 כרישים מולך. <span class="fb-marker">ואחד בצד שלך.</span></h1>
       <div class="mb-5 flex items-center gap-3">
         <${SharkAvatar} size=${76} mood="happy" />
-        <${Says} class="max-w-[34ch]">אני השותף שלך. נכין את הפיץ' ביחד, ואני לידך גם כשהם לוחצים.<//>
+        <${Says} class="max-w-[34ch]">${how ? 'עוד רגע מתחילים. מי מציג היום?' : 'אני השותף שלך. נרשמים, מכינים פיץ\' ביחד, ואני לידך גם כשהם לוחצים.'}<//>
       </div>
-      <div class="flex flex-wrap items-center gap-4">
-        <${Button} onClick=${onStart}>להתכונן לפיץ'<${Icon} name="arrow-left" size=${20} /><//>
-        <span class="inline-flex items-center gap-1.5 text-[15px] font-semibold text-muted"><${Icon} name="clock" size=${16} />כ-5 דקות, בלי הרשמה</span>
-      </div>
-      <button type="button" onClick=${onNoBiz} class="mt-4 text-[15px] font-bold text-brand-600 hover:underline cursor-pointer">עוד אין לי עסק</button>
+      ${!how
+        ? html`<div class="flex max-w-[400px] flex-col gap-2.5">
+            <button type="button" class=${way} onClick=${() => pick('google')}><span class="font-display text-[20px] font-black text-[#4285f4]">G</span>להירשם עם Google</button>
+            <button type="button" class=${way} onClick=${() => pick('mail')}><${Icon} name="mail" size=${19} class="text-brand-600" />להירשם עם אימייל</button>
+            <span class="mt-1 inline-flex items-center gap-1.5 text-[15px] font-semibold text-muted"><${Icon} name="clock" size=${16} />ההרשמה והפיץ' בחינם, כ-5 דקות</span>
+          </div>`
+        : html`<div class="rise max-w-[400px] space-y-3">
+            ${how === 'mail' && html`<input type="email" dir="ltr" class=${FIELD} placeholder="name@mail.com" aria-label="אימייל" />`}
+            <input value=${name} onInput=${(e) => setName(e.target.value)} class=${FIELD} placeholder="השם הפרטי" aria-label="השם הפרטי" />
+            <div>
+              <p class="mb-2 text-[16px] font-bold">איך לפנות אליך?</p>
+              <div class="flex gap-2">${['אתה', 'את', 'אתם'].map((x) => html`<button key=${x} type="button" disabled=${!name.trim()} onClick=${() => onDone(name.trim())} class="h-12 flex-1 rounded-xl bg-white text-[17px] font-bold ring-[1.5px] ring-line hover:bg-brand-50 hover:ring-brand-600 cursor-pointer disabled:cursor-default disabled:opacity-45">${x}</button>`)}</div>
+              <p class="mt-2 text-[13px] text-muted">במוקאפ כל בחירה ממשיכה בלשון "אתה".</p>
+            </div>
+            <button type="button" onClick=${() => setHow(null)} class="text-[14px] font-bold text-muted hover:text-brand-600 cursor-pointer">חזרה</button>
+          </div>`}
     </div>
     <div class="max-md:order-first"><${Teaser} /></div>
   </div>`;
@@ -76,19 +90,20 @@ const Idea = ({ o, k, onPick }) => html`<button type="button" onClick=${() => on
 </button>`;
 
 // ---------- the questions ----------
-export function Build({ a, setA, onDone }) {
-  const first = PITCH_Q.findIndex((q) => !a[q.id]);
+const ASKS = PITCH_Q.filter((q) => q.id !== 'name'); // the name came from the signup
+export function Build({ a, setA, onDone, onNoBiz }) {
+  const first = ASKS.findIndex((q) => !a[q.id]);
   const [i, setI] = useState(Math.max(first, 0));
   const [text, setText] = useState('');
   const [pick, setPick] = useState([]);
   const [sharper, setSharper] = useState(null); // the partner's sharpening of a general answer
-  const [cheer, setCheer] = useState('');
-  const q = PITCH_Q[i];
+  const [cheer, setCheer] = useState(first === 0 && a.name ? `נעים מאוד, ${a.name}!` : '');
+  const q = ASKS[i];
   const demo = isDemoField(a);
   const optsOf = (x, A = a) => (isDemoField(A) ? x.options : x.general) || [];
   // Opening a question that was already answered starts from that answer.
   const open = (k, A = a) => {
-    const x = PITCH_Q[k];
+    const x = ASKS[k];
     const had = (A[x.id] || '').split(', ').filter(Boolean);
     const known = x.multi ? had.filter((v) => optsOf(x, A).some((o) => o.t === v)) : [];
     setPick(known);
@@ -102,8 +117,8 @@ export function Build({ a, setA, onDone }) {
   const accept = (v, good) => {
     const A = { ...a, [q.id]: v };
     setA(A);
-    setCheer(q.id === 'name' ? `נעים מאוד, ${v}!` : good);
-    if (i + 1 < PITCH_Q.length) open(i + 1, A);
+    setCheer(good);
+    if (i + 1 < ASKS.length) open(i + 1, A);
     else setTimeout(onDone, 900);
   };
   // "למי" and "הבעיה": a general answer opens the sharpening once; staying with it is always allowed.
@@ -118,8 +133,8 @@ export function Build({ a, setA, onDone }) {
   return html`<div class="mx-auto grid min-h-full max-w-[1140px] items-center gap-6 px-4 py-5 md:grid-cols-[1.08fr_0.92fr] md:gap-10 md:px-8">
     <div key=${q.id} class="rise min-w-0">
       <div class="mb-3 flex items-center gap-2">
-        ${PITCH_Q.map((x, k) => html`<button key=${x.id} type="button" disabled=${k !== i && !a[x.id]} onClick=${() => (setCheer(''), open(k))} aria-label=${x.label} class=${cx('h-2 rounded-full transition-all cursor-pointer disabled:cursor-default', k === i ? 'w-10 bg-brand-600' : a[x.id] ? 'w-6 bg-brand-600' : 'w-6 bg-line')}></button>`)}
-        <span class="ms-2 text-[13px] font-bold text-muted">${i + 1} מתוך ${PITCH_Q.length}</span>
+        ${ASKS.map((x, k) => html`<button key=${x.id} type="button" disabled=${k !== i && !a[x.id]} onClick=${() => (setCheer(''), open(k))} aria-label=${x.label} class=${cx('h-2 rounded-full transition-all cursor-pointer disabled:cursor-default', k === i ? 'w-10 bg-brand-600' : a[x.id] ? 'w-6 bg-brand-600' : 'w-6 bg-line')}></button>`)}
+        <span class="ms-2 text-[13px] font-bold text-muted">${i + 1} מתוך ${ASKS.length}</span>
       </div>
       <h1 class="fb-h1 mb-3 text-[30px] md:text-[38px]">${q.q}</h1>
       <${Whisper} mood=${sharper ? 'thinking' : cheer ? 'happy' : 'calm'} class="mb-4">${sharper ? sharper.title : `${cheer ? `${cheer} ` : ''}${q.tip}`}<//>
@@ -144,7 +159,8 @@ export function Build({ a, setA, onDone }) {
         })}</div>`}
       ${q.starters && !demo && html`<p class="mb-2 mt-4 text-[14px] font-bold text-muted">לא יודעים איך להתחיל?</p>
         <div class="flex flex-wrap gap-2">${q.starters.map((o) => html`<button key=${o} type="button" onClick=${() => (setText((x) => (x.trim() ? `${x.trim()}, ${o}` : o)), document.querySelector('main input')?.focus())} class="rounded-full border-[1.5px] border-line bg-white px-4 py-2.5 text-[16px] font-bold hover:border-brand-300 cursor-pointer">${o}...</button>`)}</div>`}
-      ${(i < 2 || demo) && !sharper && html`<button type="button" onClick=${() => accept(DEMO_PITCH[q.id], '')} class="mt-4 text-[13px] font-semibold text-faint hover:text-brand-600 cursor-pointer">במוקאפ: התשובה של יואב</button>`}
+      ${i === 0 && html`<button type="button" onClick=${onNoBiz} class="mt-5 block text-[15px] font-bold text-brand-600 hover:underline cursor-pointer">עוד אין לי עסק</button>`}
+      ${(i === 0 || demo) && !sharper && html`<button type="button" onClick=${() => accept(DEMO_PITCH[q.id], '')} class="mt-4 text-[13px] font-semibold text-faint hover:text-brand-600 cursor-pointer">במוקאפ: התשובה של יואב</button>`}
     </div>
     <${ScriptCard} a=${a} at=${q.id} />
   </div>`;
@@ -196,7 +212,7 @@ export function Prep({ lines, setLines, onNext, onEdit }) {
   </div>`;
 }
 
-// The shark's 4 items to close together. Used on signup, home and in every step's finish.
+// The shark's 4 items to close together. Used on the welcome, home and in every step's finish.
 export function CheckNote({ done = [], fresh, title = 'מה נשאר לנו לסגור', tilt = -1.2, class: cls = '', foot }) {
   return html`<div class=${cx('fb-note relative !p-4', cls)} style=${{ '--tilt': `${tilt}deg` }}>
     <p class="mb-2 flex items-center gap-2 font-display text-[16px] font-bold text-brand-900"><${SharkAvatar} size=${28} mood=${done.length === CHECKS.length ? 'happy' : 'calm'} />${title}</p>
@@ -211,27 +227,6 @@ export function CheckNote({ done = [], fresh, title = 'מה נשאר לנו לס
       })}
     </ul>
     ${foot && html`<p class="mt-2.5 border-t border-dashed border-ink/20 pt-2 text-[14px] font-semibold text-ink-2">${foot}</p>`}
-  </div>`;
-}
-
-// ---------- save the pitch (signup) ----------
-export function Signup({ onDone }) {
-  const [how, setHow] = useState(null);
-  return html`<div class="mx-auto grid min-h-full max-w-[980px] items-center gap-8 px-5 py-6 md:grid-cols-[1fr_0.8fr] md:px-8">
-    <div class="rise">
-      <h1 class="fb-h1 mb-2 text-[30px] md:text-[38px]">שומרים לך את <span class="fb-marker">הפיץ'</span></h1>
-      <p class="mb-5 text-[18px] text-ink-2">כל מה שסיפרת כאן, וגם התשובות לכרישים, כבר מחכה בשלבים הבאים. אין צורך לכתוב שוב.</p>
-      <div class="mb-5 flex max-w-[380px] flex-col gap-2.5">
-        <button type="button" class="flex h-12 items-center justify-center gap-2 rounded-xl bg-white text-[16px] font-bold ring-1 ring-line hover:ring-brand-300 cursor-pointer" onClick=${() => setHow('google')}><span class="font-display text-[18px] font-black text-[#4285f4]">G</span>המשך עם Google</button>
-        <button type="button" class="flex h-12 items-center justify-center gap-2 rounded-xl bg-white text-[16px] font-bold ring-1 ring-line hover:ring-brand-300 cursor-pointer" onClick=${() => setHow('mail')}><${Icon} name="mail" size=${18} />המשך עם אימייל</button>
-      </div>
-      ${how && html`<div class="rise mb-5">
-        <p class="mb-2 text-[16px] font-bold">איך לפנות אליך?</p>
-        <div class="flex gap-2">${['אתה', 'את', 'אתם'].map((x, i) => html`<button key=${x} type="button" onClick=${onDone} class=${cx('h-11 rounded-full px-5 text-[16px] font-bold ring-1 cursor-pointer', i === 0 ? 'bg-brand-50 ring-brand-300 text-brand-700' : 'bg-white ring-line')}>${x}</button>`)}</div>
-        <p class="mt-2 text-[13px] text-muted">במוקאפ כל בחירה ממשיכה בלשון "אתה".</p>
-      </div>`}
-    </div>
-    <${CheckNote} foot="שני הפרקים הראשונים, בחינם. בסוף יש לי הצעה בשבילך." tilt=${1.5} />
   </div>`;
 }
 

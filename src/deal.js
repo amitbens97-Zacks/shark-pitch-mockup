@@ -1,14 +1,14 @@
-// Act 3, the end of step 5: the shark's decision.
-//   plan    - "התוכנית העסקית שלך": only the core product next to the basket he built
-//   month   - "בוא נבנה תוכנית לחודש הקרוב": the "שבוע מושלם" board grown to 4 weeks, from step 6 on,
-//             packed by the hours he gives it; one slider moves the first-paying-client date
-//   bot     - (bot.js) the WhatsApp bot of step 13, live, before the paywall
-//   deal    - "הבסיס עומד. אני נכנס.": the 1 ₪ month = this plan; handshake → payment → welcome
-// "לא עכשיו" → home, the offer stays there as a card. All numbers in code; the model writes only lines.
+// The plan, the month, the second offer and the payment.
+//   plan    - "התוכנית העסקית שלך", the end of step 5: only the core product next to the basket he built
+//   month   - the "שבוע מושלם" board grown to 4 weeks, from step 6 on, packed by the hours he gives it; one
+//             slider moves the first-paying-client date. Who paid goes on to step 6 from here.
+//   bot     - (bot.js) and deal: only for whoever said "לא עכשיו" to the first offer (preview.js)
+//   PayDialog - the payment, opened on top of the offer he is looking at; then the welcome.
+// All numbers in code; the model writes only lines.
 import { html, useState, useEffect, useMemo, Icon, cx, money, confetti } from './lib.js';
 import { Button, SharkAvatar } from './components.js';
 import { WEEK, MONTH_TASKS, HOURS, TODAY, PRICE, REMINDER, FIRST_CHARGE } from './data.js';
-import { BigShark, Says } from './pitch.js';
+import { BigShark, Says, CheckNote } from './pitch.js';
 import { bizOf } from './known.js';
 
 const dm = (d) => `${d.getDate()}.${d.getMonth() + 1}`;
@@ -94,7 +94,7 @@ export function packMonth(hours, tasks = MONTH_TASKS) {
   return { weeks, after, flag, inMonth: flag <= monthEnd };
 }
 
-export function Month({ s, hours, setHours, onNext }) {
+export function Month({ s, hours, setHours, paid, onNext }) {
   const { weeks, after, flag, inMonth } = useMemo(() => packMonth(hours, bizOf(s).tasks), [hours]);
   const pct = ((hours - HOURS.min) / (HOURS.max - HOURS.min)) * 100;
   const flagW = inMonth ? weeks.findIndex((w, i) => flag >= w.from && (i === weeks.length - 1 || flag < weeks[i + 1].from)) : -1;
@@ -135,7 +135,7 @@ export function Month({ s, hours, setHours, onNext }) {
     <p class="mt-3 text-[13px] text-muted">השלבים (במספר) נפתחים לפי הסדר. כל יום ראשון "צייר לי שבוע מושלם" מפרק את השבוע מתוך התוכנית, ואפשר להכניס אותו ליומן Google. התאריך הוא יעד, לא הבטחה.</p>
     <div class="mt-5 flex flex-wrap items-end gap-4">
       <${Says} class="max-w-[46ch]">${inMonth ? `${hours} שעות בשבוע, ובתוך החודש יש לקוח משלם. זה מה שהייתי צריך לראות.` : `ב-${hours} שעות זה גולש מעבר לחודש. שעה או שתיים יותר בשבוע, וזה בתוך החודש.`}<//>
-      <${Button} onClick=${onNext}>ועוד דבר אחד<${Icon} name="arrow-left" size=${20} /><//>
+      <${Button} onClick=${onNext}>${paid ? 'ממשיכים לשלב 6: שם ולוגו' : 'ועוד דבר אחד'}<${Icon} name="arrow-left" size=${20} /><//>
     </div>
   </div>`;
 }
@@ -147,7 +147,7 @@ export function Deal({ name, hours, price, onShake, onLater }) {
   const close = () => {
     setShake(true);
     confetti('step');
-    setTimeout(onShake, 1500);
+    setTimeout(() => (setShake(false), onShake()), 1500);
   };
   return html`<div class="mx-auto grid min-h-full max-w-[1060px] items-center gap-8 px-5 py-6 md:grid-cols-[0.75fr_1.25fr] md:px-8">
     <div class="flex flex-col items-center gap-3 text-center">
@@ -159,7 +159,7 @@ export function Deal({ name, hours, price, onShake, onLater }) {
       <p class="fb-eyebrow mb-1">ההצעה שלי ל${name}</p>
       <p class="mb-3 pe-[96px] font-display text-[24px] font-black leading-tight md:text-[28px]">החודש הקרוב, עם כל התוכנית הזאת, ב-1 ₪.</p>
       <ul class="mb-4 space-y-1.5 text-[16px]">
-        <li class="flex items-center gap-2"><${Icon} name="check" size=${18} class="text-brand-600" />כל 15 השלבים פתוחים: ההצעה, הדף, התוכן והבוט לווצאפ</li>
+        <li class="flex items-center gap-2"><${Icon} name="check" size=${18} class="text-brand-600" />כל 15 השלבים פתוחים: ההצעה, הדף, התוכן וניהול הלקוחות</li>
         <li class="flex items-center gap-2"><${Icon} name="check" size=${18} class="text-brand-600" />התוכנית לחודש, ויעד: לקוח משלם ראשון עד ${dm(flag)}</li>
         <li class="flex items-center gap-2"><${Icon} name="check" size=${18} class="text-brand-600" />מהחודש השני ${PRICE.month} ₪ לחודש. ביטול בקליק, בכל רגע</li>
       </ul>
@@ -178,30 +178,40 @@ export function Deal({ name, hours, price, onShake, onLater }) {
   </div>`;
 }
 
-// ---------- payment stand-in and welcome ----------
-export function Pay({ onPaid, onBack }) {
-  return html`<div class="mx-auto flex min-h-full max-w-[480px] flex-col justify-center px-5 py-6">
-    <div class="rise rounded-3xl bg-white p-6 ring-1 ring-line">
-      <p class="fb-eyebrow mb-1">תשלום מאובטח</p>
-      <h1 class="fb-h1 mb-3 text-[28px]">היום רק 1 ₪</h1>
-      <p class="mb-4 text-[15px] text-ink-2">מהחודש השני ${PRICE.month} ₪ לחודש (${FIRST_CHARGE}). תזכורת תגיע ב-${REMINDER}. ביטול בקליק, בכל רגע.</p>
-      <div class="mb-4 grid h-28 place-items-center rounded-2xl border-2 border-dashed border-line text-[14px] font-semibold text-muted">במערכת: מסך התשלום של CHING</div>
-      <div class="flex items-center gap-3"><${Button} onClick=${onPaid}>לשלם 1 ₪ (הדמיה)<//><${Button} variant="text" onClick=${onBack}>חזרה<//></div>
+// ---------- payment stand-in (on top of the offer) and welcome ----------
+export function PayDialog({ onPaid, onClose }) {
+  useEffect(() => {
+    const k = (e) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, []);
+  return html`<div class="fixed inset-0 z-50 grid place-items-end md:place-items-center md:p-4">
+    <div class="absolute inset-0 bg-ink/45" onClick=${onClose}></div>
+    <div role="dialog" aria-modal="true" aria-label="התשלום" class="pop-in pb-safe relative max-h-[94dvh] w-full overflow-y-auto rounded-t-[26px] bg-canvas p-5 shadow-2xl md:w-[460px] md:rounded-[26px] md:p-6">
+      <button type="button" aria-label="סגירה" onClick=${onClose} class="absolute end-3 top-3 rounded-lg p-2 text-muted hover:bg-white cursor-pointer"><${Icon} name="x" size=${20} /></button>
+      <div class="mb-3 flex items-center gap-3 pe-9"><${SharkAvatar} size=${60} mood="happy" /><div><p class="fb-eyebrow">תשלום מאובטח</p><h2 class="fb-h1 text-[28px] leading-tight">היום רק <span class="fb-marker">1 ₪</span></h2></div></div>
+      <p class="mb-4 text-[15px] leading-snug text-ink-2">מהחודש השני ${PRICE.month} ₪ לחודש (${FIRST_CHARGE}). תזכורת תגיע ב-${REMINDER}. ביטול בקליק, בכל רגע.</p>
+      <div class="mb-4 grid h-40 place-items-center rounded-2xl border-2 border-dashed border-line bg-white text-[14px] font-semibold text-muted">במערכת: מסך התשלום של CHING</div>
+      <button type="button" onClick=${onPaid} class="fb-btn fb-btn-primary fb-btn-pencil inline-flex w-full items-center justify-center gap-2 cursor-pointer">לשלם 1 ₪ (הדמיה)</button>
     </div>
   </div>`;
 }
 
-export function Welcome({ s, hours, onHome }) {
+// Right after paying: the steps are already half full, so the next thing is the first open step. Whoever paid at
+// the end of step 5 goes on to step 6, with the month he planned.
+export function Welcome({ s, hours, done, onNext, onHome }) {
+  const base = done.length < 4;
   const { weeks } = useMemo(() => packMonth(hours, bizOf(s).tasks), [hours]);
   useEffect(() => confetti('chapter'), []);
   return html`<div class="mx-auto flex min-h-full max-w-[720px] flex-col items-center justify-center gap-4 px-5 py-8 text-center">
     <${SharkAvatar} size=${84} mood="happy" />
     <h1 class="fb-h1 text-[34px] md:text-[42px]">שותפים, <span class="fb-marker">${bizOf(s).name}</span>.</h1>
-    <p class="text-[18px] text-ink-2">מתחילים בשבוע 1: ${weeks[0].tasks.map((t) => t.t).join(', ')}.</p>
+    <p class="text-[18px] text-ink-2">${base ? 'הפיץ\' כבר מילא חלק מהשלבים הראשונים. נשאר להשלים.' : `מתחילים בשבוע 1: ${weeks[0].tasks.map((t) => t.t).join(', ')}.`}</p>
+    ${base && html`<${CheckNote} done=${done} title="מה סוגרים קודם" class="w-full max-w-[330px] text-start" />`}
     <div class="flex flex-wrap justify-center gap-3">
-      <${Button} onClick=${() => window.dispatchEvent(new CustomEvent('fb:toast', { detail: 'במערכת: נפתח שלב 6 "שם ולוגו", עם כל מה שכבר בנינו.' }))}>לשלב 6: שם ולוגו<${Icon} name="arrow-left" size=${20} /><//>
+      <${Button} onClick=${onNext}>${base ? 'לשלב 2: אני והעסק' : 'לשלב 6: שם ולוגו'}<${Icon} name="arrow-left" size=${20} /><//>
       <${Button} variant="secondary" onClick=${onHome}>לדף הבית<//>
     </div>
-    <p class="text-[14px] text-muted">ביום ראשון "צייר לי שבוע מושלם" יפרק לך את השבוע מתוך התוכנית.</p>
+    ${!base && html`<p class="text-[14px] text-muted">ביום ראשון "צייר לי שבוע מושלם" יפרק לך את השבוע מתוך התוכנית.</p>`}
   </div>`;
 }

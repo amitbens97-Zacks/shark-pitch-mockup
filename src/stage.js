@@ -5,7 +5,7 @@
 // The partner is on screen in every single moment, with something useful to say.
 import { html, useState, useEffect, useRef, Icon, cx, confetti } from './lib.js';
 import { Button, SharkAvatar } from './components.js';
-import { BEATS, SHOW, REACT, METER, PANEL, FILLS, asksOf } from './data.js';
+import { BEATS, SHOW, REACT, METER, PANEL, NEEDS, FILLS, asksOf } from './data.js';
 import { Arena } from './arena.js';
 import { Says } from './pitch.js';
 import { shareCard, shareText } from './sharecard.js';
@@ -226,19 +226,31 @@ export function Stage({ a, lines, round = 0, onDone }) {
 
       ${end && html`<div class="flex min-h-[70px] flex-wrap items-center justify-between gap-3">
         <p class="font-display text-[22px] font-black leading-snug md:text-[26px]">${!decided ? 'הם מחליטים...' : ins.some(Boolean) ? `${ins.filter(Boolean).length} מתוך 3 בפנים.` : 'עוד תשובה אחת, והם בפנים.'}</p>
-        ${decided && html`<${Button} data-go onClick=${() => onDone({ meters, ins, saves, round }, said.current)} class="max-md:w-full">${ins.some(Boolean) ? 'על מה לחצנו ידיים?' : 'מה הם ביקשו?'}<${Icon} name="arrow-left" size=${20} /><//>`}
+        ${decided && html`<${Button} data-go onClick=${() => onDone({ meters, ins, saves, round }, said.current)} class="max-md:w-full">ומה עכשיו?<${Icon} name="arrow-left" size=${20} /><//>`}
       </div>`}
     </section>
     <div class="mt-2 flex h-8 items-center justify-center gap-2.5 text-[13.5px] font-semibold text-muted"><${SoundButton} />${isLine && html`<span>אומרים בקול, בקצב של המילים. לא מקליטים.</span>`}</div>
   </div>`;
 }
 
-// ---------- what was agreed: one condition per shark = steps 3, 4, 5. The pitch, a card to share, another round ----------
+// ---------- what it takes: each shark in turn says what a successful business needs (12 empty boxes = everything
+// the system builds). Below: the shark on WhatsApp, a card to share, another round, the whole pitch ----------
+const ALL_NEEDS = NEEDS.flatMap((n, k) => n.items.map((x, i) => ({ ...x, k, i })));
+const Need = ({ x, on }) => html`<li class=${cx('flex min-h-[34px] items-center gap-2.5 text-[16px] font-bold leading-tight', on ? 'rise' : 'opacity-0')} style=${{ animationDelay: `${350 + x.i * 380}ms` }}><span class="h-5 w-5 shrink-0 rounded-[6px] border-2 border-dashed border-brand-600/70 bg-white"></span>${x.t}</li>`;
 export function Result({ a, lines, game, wa, onWa, onNext, onAgain }) {
   const [copied, setCopied] = useState(false);
   const [card, setCard] = useState(null);
   const scene = useRef();
   const count = game.ins.filter(Boolean).length;
+  const [at, setAt] = useState(-1); // who is talking (index in NEEDS); NEEDS.length = all 12 are out
+  const all = at >= NEEDS.length;
+  useEffect(() => {
+    if (all) return;
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return setAt(NEEDS.length);
+    const id = setTimeout(() => setAt(at + 1), at < 0 ? 900 : 3700);
+    return () => clearTimeout(id);
+  }, [at]);
+  const now = NEEDS[at];
   useEffect(() => {
     const id = setTimeout(async () => {
       try {
@@ -269,40 +281,38 @@ export function Result({ a, lines, game, wa, onWa, onNext, onAgain }) {
     }
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
   };
-  const said = count === 3 ? (game.saves ? 'הם לחצו, חידדנו, וחזרנו חזק. עכשיו מקיימים את 3 התנאים.' : 'שלוש שאלות, בלי להתבלבל. עכשיו מקיימים את 3 התנאים.') : 'הפיץ\' כבר עובד. סוגרים ביחד את 3 התנאים, ואז כולם בפנים.';
   return html`<div class="mx-auto max-w-[1120px] px-4 py-5 md:px-8">
-    <h1 class="fb-h1 mb-3 text-[30px] md:text-[40px]">${a.name ? `${a.name}, ` : ''}${count === 3 ? html`<span class="fb-marker">שלושתם</span> בפנים.` : !count ? html`<span class="fb-marker">כמעט.</span> עוד תשובה אחת.` : html`<span class="fb-marker">${count} מתוך 3</span> בפנים.`}</h1>
-    <div class="grid items-start gap-5 md:grid-cols-[1.2fr_0.8fr] md:gap-8">
-      <div class="min-w-0">
-        <div ref=${scene}><${Arena} bubbles=${false} marks=${game.ins.map((x) => (x ? 'in' : 'almost'))} moods=${game.ins.map((x) => (x ? 'smile' : 'listen'))} /></div>
-        <p class="mb-1.5 mt-4 text-[16px] font-bold">כל אחד ביקש דבר אחד. אלה השלבים הבאים שלנו:</p>
-        <ul class="divide-y divide-dashed divide-line rounded-2xl bg-white px-4 ring-1 ring-line">
-          ${[...PANEL].sort((x, y) => x.step - y.step).map((p) => html`<li key=${p.id} class="flex flex-wrap items-center gap-x-3 py-2">
-            <b class="min-w-0 flex-1 text-[17px] max-md:basis-full">${p.deal}</b>
-            <span class="text-[13px] font-bold text-brand-600">שלב ${p.step}, ${p.stepName}</span>
-          </li>`)}
-        </ul>
+    <h1 class="fb-h1 mb-3 text-center text-[27px] md:text-[36px]">${count === 3 ? 'שלושתם בפנים.' : !count ? 'כמעט בפנים.' : `${count} מתוך 3 בפנים.`} כדי להפוך ל<span class="fb-marker">עסק מצליח</span> צריך:</h1>
+    <div class="mx-auto max-w-[760px]">
+      <div ref=${scene}><${Arena} speak=${now ? { who: now.who, t: now.t } : all ? { who: 1, t: '12 דברים. בלי קיצורי דרך.' } : null} spot=${now ? now.who : null} moods=${game.ins.map((x) => (x ? 'smile' : 'listen'))} /></div>
+      <div class="mt-3 grid grid-cols-3 gap-3 max-md:hidden">
+        ${[0, 1, 2].map((w) => html`<ul key=${w} class="rounded-2xl bg-white px-3.5 py-2 ring-1 ring-line">${ALL_NEEDS.filter((x) => NEEDS[x.k].who === w).map((x) => html`<${Need} key=${x.step} x=${x} on=${at >= x.k} />`)}</ul>`)}
       </div>
-      <div class="flex min-w-0 flex-col gap-4">
-        <div class="flex items-center gap-3"><${SharkAvatar} size=${60} mood="happy" /><${Says}>${said}<//></div>
-        <div class="flex flex-wrap items-center gap-3">
-          <${Button} onClick=${onNext}>מה ייבנה מהפיץ' הזה<${Icon} name="arrow-left" size=${20} /><//>
-          <${Button} variant="text" onClick=${onAgain}><${Icon} name="rotate-ccw" size=${16} />עוד סיבוב, שאלות חדשות<//>
+      <ul class="mt-3 grid grid-cols-2 gap-x-3 rounded-2xl bg-white px-3 py-2 ring-1 ring-line md:hidden">${ALL_NEEDS.map((x) => html`<${Need} key=${x.step} x=${x} on=${at >= x.k} />`)}</ul>
+      <div class="mt-4 flex min-h-[64px] flex-wrap items-center gap-x-4 gap-y-3">
+        <div class="flex min-w-0 flex-1 basis-[300px] items-center gap-3"><${SharkAvatar} size=${60} mood=${all ? 'happy' : 'thinking'} /><${Says}>${all ? `נשמע הרבה${a.name ? `, ${a.name}` : ''}? את כל ה-12 אנחנו בונים ביחד.` : 'לא להיבהל. אני רושם הכול.'}<//></div>
+        ${all
+          ? html`<${Button} onClick=${onNext} class="pop-in max-md:w-full">איך עושים את זה?<${Icon} name="arrow-left" size=${20} /><//>`
+          : html`<button type="button" onClick=${() => setAt(NEEDS.length)} class="text-[15px] font-bold text-muted hover:text-brand-600 cursor-pointer">להראות הכול</button>`}
+      </div>
+    </div>
+    <div class="mt-8 grid items-start gap-4 border-t border-dashed border-line pt-5 md:grid-cols-3">
+      <${WaCard} on=${wa} onOpen=${onWa} />
+      <div class="flex gap-4 rounded-2xl bg-white p-3 ring-1 ring-line">
+        <div class="aspect-[4/5] w-[104px] shrink-0 overflow-hidden rounded-xl bg-brand-100">${card && html`<img src=${card.url} alt="הכרטיס לשיתוף: ${count} מתוך 3 כרישים בפנים" class="pop-in h-full w-full object-cover" />`}</div>
+        <div class="flex min-w-0 flex-col items-start justify-center gap-2">
+          <p class="text-[16px] font-bold leading-snug">כמה כרישים יהיו בפנים אצל חבר שלך?</p>
+          <button type="button" onClick=${share} class="inline-flex h-10 items-center gap-2 rounded-xl bg-white px-3.5 text-[15px] font-bold text-[#157a3e] ring-2 ring-[#1fa855]/60 hover:bg-[#f0faf4] cursor-pointer"><${Icon} name="send" size=${16} />לאתגר חבר בווצאפ</button>
+          ${card && html`<a href=${card.url} download="flowbiz-sharks.png" class="inline-flex items-center gap-1.5 text-[14px] font-bold text-brand-600 hover:underline"><${Icon} name="download" size=${15} />להוריד את התמונה</a>`}
         </div>
-        <${WaCard} on=${wa} onOpen=${onWa} />
-        <div class="flex gap-4 rounded-2xl bg-white p-3 ring-1 ring-line">
-          <div class="aspect-[4/5] w-[116px] shrink-0 overflow-hidden rounded-xl bg-brand-100">${card && html`<img src=${card.url} alt="הכרטיס לשיתוף: ${count} מתוך 3 כרישים בפנים" class="pop-in h-full w-full object-cover" />`}</div>
-          <div class="flex min-w-0 flex-col items-start justify-center gap-2">
-            <p class="text-[16px] font-bold leading-snug">כמה כרישים יהיו בפנים אצל חבר שלך?</p>
-            <button type="button" onClick=${share} class="inline-flex h-10 items-center gap-2 rounded-xl bg-white px-3.5 text-[15px] font-bold text-[#157a3e] ring-2 ring-[#1fa855]/60 hover:bg-[#f0faf4] cursor-pointer"><${Icon} name="send" size=${16} />לאתגר חבר בווצאפ</button>
-            ${card && html`<a href=${card.url} download="flowbiz-sharks.png" class="inline-flex items-center gap-1.5 text-[14px] font-bold text-brand-600 hover:underline"><${Icon} name="download" size=${15} />להוריד את התמונה</a>`}
-          </div>
-        </div>
+      </div>
+      <div class="space-y-3">
         <details class="rounded-2xl bg-white px-4 py-3 ring-1 ring-line">
           <summary class="flex cursor-pointer items-center gap-2 text-[16px] font-bold"><${Icon} name="file-text" size=${18} class="text-brand-600" />הפיץ' המלא שלך<${Icon} name="chevron-down" size=${17} class="ms-auto text-muted" /></summary>
           <div class="mt-2.5 space-y-1.5 text-[16px] leading-snug">${BEATS.map((b) => html`<p key=${b.id}>${lines[b.id]}</p>`)}</div>
           <button type="button" onClick=${copy} class="mt-2.5 inline-flex items-center gap-1.5 text-[14px] font-bold text-brand-600 hover:underline cursor-pointer"><${Icon} name=${copied ? 'check' : 'copy'} size=${15} />${copied ? 'הועתק' : 'להעתיק'}</button>
         </details>
+        <button type="button" onClick=${onAgain} class="flex w-full items-center gap-2 rounded-2xl bg-white px-4 py-3 text-[16px] font-bold ring-1 ring-line hover:ring-brand-300 cursor-pointer"><${Icon} name="rotate-ccw" size=${17} class="text-brand-600" />עוד סיבוב, שאלות חדשות</button>
       </div>
     </div>
   </div>`;

@@ -182,7 +182,7 @@ export function Finish({ n, done, onNext, onHome }) {
     <div class="pop-in w-full max-w-[460px] rounded-3xl bg-canvas p-6 shadow-2xl">
       <p class="fb-eyebrow mb-1">שלב ${n} · ${STEP_OF[n].name}</p>
       <h2 class="mb-4 font-display text-[28px] font-black">${all ? 'הבסיס סגור' : `סגרנו: ${c.label}`}</h2>
-      <${CheckNote} done=${done} fresh=${c.id} foot=${all ? 'כל הבסיס סגור. יש לי מה להראות לך.' : `${left === 1 ? 'נשאר דבר אחד' : `נשארו ${left} דברים`}. ההצעה שלי מחכה בסוף.`} />
+      <${CheckNote} done=${done} fresh=${c.id} foot=${all ? 'כל הבסיס סגור. יש לי מה להראות לך.' : `${left === 1 ? 'נשאר דבר אחד' : `נשארו ${left} דברים`}, ויש לך תוכנית עסקית.`} />
       <div class="mt-5 flex flex-wrap items-center gap-3">
         <${Button} onClick=${onNext}>${all ? 'לתוכנית העסקית' : `לשלב הבא: ${nextStep.name}`}<${Icon} name="arrow-left" size=${20} /><//>
         ${!all && html`<${Button} variant="text" onClick=${onHome}>לדף הבית<//>`}
@@ -192,25 +192,26 @@ export function Finish({ n, done, onNext, onHome }) {
 }
 export const fireStep = () => confetti('step');
 
-// ---------- home during the free chapters ----------
-export function Home({ s, done, deal, onOpen, onDeal, onWa }) {
+// ---------- home: paid (everything open) or "לא עכשיו" (two free chapters, and the offer waits) ----------
+export function Home({ s, done, deal, onOpen, onDeal, onStep6, onWa }) {
+  const paid = deal === 'paid';
   const nextN = [2, 3, 4, 5].find((n) => !done.includes(checkOf(n).id));
   const closed = (n) => n === 1 || done.includes(checkOf(n).id);
   const mins = [2, 3, 4, 5].filter((n) => !done.includes(checkOf(n).id)).reduce((t, n) => t + STEP_MINS[n], 0);
   return html`<div class="mx-auto grid max-w-[1120px] gap-6 px-5 py-6 md:grid-cols-[1fr_340px] md:px-8">
     <div class="min-w-0">
       <p class="fb-eyebrow mb-1">שלום ${bizOf(s).name}</p>
-      <h1 class="fb-h1 mb-1 text-[30px] md:text-[36px]">${deal === 'paid' ? html`שותפים. <span class="fb-marker">מתחילים</span>` : nextN ? html`הבסיס של <span class="fb-marker">העסק</span>` : 'הבסיס סגור'}</h1>
-      <p class="mb-5 text-[17px] text-ink-2">${deal === 'paid' ? 'הכול פתוח. הבא בתור: שלב 6, שם ולוגו.' : nextN ? `שני הפרקים הראשונים, בחינם. כל מה שסיפרת כבר בפנים, נשארו בערך ${mins} דקות.` : 'ההצעה של הכריש מחכה לך.'}</p>
+      <h1 class="fb-h1 mb-1 text-[30px] md:text-[36px]">${paid && !nextN ? html`שותפים. <span class="fb-marker">ממשיכים</span>` : nextN ? html`הבסיס של <span class="fb-marker">העסק</span>` : 'הבסיס סגור'}</h1>
+      <p class="mb-5 text-[17px] text-ink-2">${!nextN ? (paid ? 'הבסיס סגור. הבא בתור: שלב 6, שם ולוגו.' : 'ההצעה של הכריש מחכה לך.') : `${paid ? 'הכול פתוח.' : 'שני הפרקים הראשונים, בחינם.'} כל מה שסיפרת כבר בפנים, נשארו בערך ${mins} דקות.`}</p>
       ${deal === 'later' && html`<div class="rise mb-5 flex flex-wrap items-center gap-3 rounded-2xl bg-white p-4 ring-2 ring-brand-600">
         <img src="assets/shark/shark-happy.svg" alt="" class="h-12 w-12 rounded-full ring-2 ring-brand-300" />
-        <span class="min-w-0 flex-1"><b class="block text-[17px]">ההצעה של הכריש עדיין פתוחה</b><span class="text-[14px] text-muted">החודש הקרוב, עם התוכנית שבנינו, ב-1 ₪.</span></span>
+        <span class="min-w-0 flex-1 basis-[200px]"><b class="block text-[17px]">ההצעה של הכריש עדיין פתוחה</b><span class="text-[14px] text-muted">כל 12 הדברים שהכרישים ביקשו, ב-1 ₪.</span></span>
         <${Button} onClick=${onDeal}>לחזור להצעה<//>
       </div>`}
       <ol class="space-y-3">
         ${CHAPTERS.map((c) => html`<li key=${c.n} class=${cx('rounded-2xl p-4 ring-1', c.free ? 'bg-white ring-line' : 'bg-white/50 ring-line/70')}>
           <p class="mb-2 flex items-center gap-2 text-[15px] font-bold"><span class="grid h-6 w-6 place-items-center rounded-full bg-brand-100 text-[12px] font-black text-brand-600">${c.n}</span>${c.name}
-            <span class="ms-auto text-[12px] font-bold text-muted">${c.free ? 'חינם' : deal === 'paid' ? 'פתוח' : html`<span class="inline-flex items-center gap-1"><${Icon} name="lock" size=${12} />נפתח עם ההצעה של הכריש</span>`}</span></p>
+            <span class="ms-auto text-[12px] font-bold text-muted">${paid ? 'פתוח' : c.free ? 'חינם' : html`<span class="inline-flex items-center gap-1"><${Icon} name="lock" size=${12} />נפתח עם ההצעה של הכריש</span>`}</span></p>
           ${c.free
             ? html`<div class="space-y-2">${c.steps.map((st) => {
                 const ok = closed(st.n);
@@ -228,9 +229,9 @@ export function Home({ s, done, deal, onOpen, onDeal, onWa }) {
       </ol>
     </div>
     <div class="flex flex-col gap-4 md:pt-10">
-      <${CheckNote} done=${done} foot=${nextN ? 'בסוף יש לי הצעה בשבילך.' : 'יש לי מה להראות לך.'} />
+      <${CheckNote} done=${done} foot=${nextN ? 'בסוף יש לך תוכנית עסקית.' : 'הבסיס סגור.'} />
       <${WaCard} on=${s.wa} onOpen=${onWa} class="md:order-last" />
-      ${deal === 'paid' ? null : nextN ? html`<${Button} onClick=${() => onOpen(nextN)}>להמשיך: ${STEP_OF[nextN].name}<${Icon} name="arrow-left" size=${20} /><//>` : deal !== 'later' && html`<${Button} onClick=${onDeal}>לתוכנית העסקית<//>`}
+      ${nextN ? html`<${Button} onClick=${() => onOpen(nextN)}>להמשיך: ${STEP_OF[nextN].name}<${Icon} name="arrow-left" size=${20} /><//>` : paid && html`<${Button} onClick=${onStep6}>לשלב 6: שם ולוגו<${Icon} name="arrow-left" size=${20} /><//>`}
     </div>
   </div>`;
 }

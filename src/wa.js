@@ -1,7 +1,7 @@
 // The partner shark on WhatsApp, right after the pitch (Amit 15.12): added like a contact, and from then on
 // the pitch, the answers and the next step are in the visitor's pocket. He only answers, he never writes
 // first (task 4 decision). Two parts: the card (result + home) and the window (add → a live sample chat).
-// All the answers come from what the visitor said. Gender-neutral: it opens before signup.
+// All the answers come from what the visitor said.
 import { html, useState, useEffect, useRef, Icon, cx, confetti } from './lib.js';
 import { Button, SharkAvatar } from './components.js';
 import { BEATS } from './data.js';

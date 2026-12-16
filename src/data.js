@@ -1,15 +1,13 @@
-// "הפיץ' לכריש": one story with one character, in three acts.
-//   1. The entry (before signup): the visitor PRESENTS to three hard sharks, with one shark always at
-//      their side (Amit 15.12). Name + 5 core questions, with smart suggestions and sharpening → the
-//      partner writes 6 spoken lines → the stage: an interest meter per shark, 3 questions that stop the
-//      pitch, the partner saving every weak answer → 3 decisions, each with one condition = steps 3-5
-//      → a card to share, another round → a gallery of everything the pitch turns into → signup.
-//   2. The free chapters (steps 1-5): their content does not change. The pitch fills step 2; steps 3-5
-//      are filled from the answers to the sharks too (known.js), and ask what's still missing. Each step closes one item on the shark's note "מה נשאר לנו לסגור".
-//   3. The end of step 5: the business plan, a plan for the coming month (the "שבוע מושלם" board grown
-//      to the month), a live preview of the WhatsApp bot (step 13), then the deal: the 1 ₪ month.
-// The paywall stays after step 5 (Amit 14.12). Demo = the shared football coach (persona.md).
-// Before signup the texts are gender-neutral; after it the demo user is יואב ("אתה").
+// "הפיץ' לכריש": one story with one character, in three acts (order changed by Amit, 16.12).
+//   1. Signup first, then the pitch: 5 core questions → the partner writes 6 spoken lines → the stage with three
+//      hard sharks and one partner → 3 decisions → the three sharks say what it takes to become a successful
+//      business: the 12 things the system builds (NEEDS), each one an empty box.
+//   2. The partner's offer: all 12, shown one by one, for 1 ₪, and the payment opens on that same screen.
+//   3. Building: the steps, already filled from the pitch and from the answers to the sharks (known.js), then the
+//      business plan and the plan for the month.
+//      "לא עכשיו" on the offer → the two free chapters stay open, and the offer waits on the home page and comes
+//      back at the end of step 5 (plan → month → bot → deal).
+// Demo = the shared football coach (persona.md), addressed as "אתה".
 
 import { sayOfPain, whereOf } from './ideas.js';
 
@@ -17,7 +15,7 @@ export const PARTNER = { name: 'הכריש', role: 'השותף העסקי' };
 export const DEMO = 'football';
 
 // ---------- act 1: the pitch to the sharks, with one shark on your side ----------
-// A name, and the core questions of step 2 "אני והעסק" (app ids: digital_service_field,
+// The name comes from the signup. Then the core questions of step 2 "אני והעסק" (app ids: digital_service_field,
 // target_digital_audience, customer_pain_point, unique_selling_point, delivery_model).
 // The field has NO suggestions (Amit 15.12). "למי" and "הבעיה" get the partner's smart suggestions, and
 // an answer that is too general gets sharpened in the same direction (ideas.js).
@@ -90,12 +88,19 @@ export function scriptOf(a) {
 // While the partner shark writes (show the work).
 export const WRITING = ['פותח בשלום קצר', 'שם את הבעיה לפני הכול', 'הופך תשובות למשפטים שאומרים', 'מוסיף סיום שזוכרים'];
 
-// The panel: our own characters, no names anywhere (Amit 16.12). Each one gets in
-// on ONE condition, and the conditions are steps 3, 4 and 5: the free chapters = keeping the deal.
+// The panel: our own characters, no names anywhere (Amit 16.12). asks = what they still want to know in that step.
 export const PANEL = [
-  { id: 'numbers', asks: 'כמה נשאר בסוף החודש?', deal: 'שנדע כמה נשאר בסוף החודש', step: 5, stepName: 'העסק במספרים', yes: 'חיפשתי איפה זה נופל. לא מצאתי. אני בפנים.', no: 'קרוב. עוד תשובה אחת עם מספר, ואני בפנים.' },
-  { id: 'growth', asks: 'כמה זה עולה?', deal: 'שיהיה מחיר אחד ברור', step: 3, stepName: 'סל מוצרים', yes: 'אני רואה כמה גדול זה יכול להיות. אני בפנים.', no: 'יש פה משהו. תשובה אחת יותר חדה, ואני בפנים.' },
-  { id: 'clients', asks: 'איפה מוצאים את הלקוחות?', deal: 'שנדע איפה מוצאים את הלקוחות', step: 4, stepName: 'צייד הלקוחות', yes: 'אני כבר יודעת למי לספר על זה. אני בפנים.', no: 'אני רוצה להכיר את הלקוח יותר טוב. ואז אני בפנים.' },
+  { id: 'numbers', asks: 'כמה נשאר בסוף החודש?', step: 5, yes: 'חיפשתי איפה זה נופל. לא מצאתי. אני בפנים.', no: 'קרוב. עוד תשובה אחת עם מספר, ואני בפנים.' },
+  { id: 'growth', asks: 'כמה זה עולה?', step: 3, yes: 'אני רואה כמה גדול זה יכול להיות. אני בפנים.', no: 'יש פה משהו. תשובה אחת יותר חדה, ואני בפנים.' },
+  { id: 'clients', asks: 'איפה מוצאים את הלקוחות?', step: 4, yes: 'אני כבר יודעת למי לספר על זה. אני בפנים.', no: 'אני רוצה להכיר את הלקוח יותר טוב. ואז אני בפנים.' },
+];
+
+// What it takes to become a successful business, said by the sharks one after the other (Amit 16.12).
+// Every item is a product of the system (step = BUILT in preview.js).
+export const NEEDS = [
+  { who: 2, t: 'קודם הלקוחות. לדעת בדיוק מי הם, ומה אומרים להם.', items: [{ step: 4, t: 'נישה מדויקת' }, { step: 7, t: 'מסרים שמוכרים' }, { step: 11, t: 'תוכנית לכל שבוע' }, { step: 12, t: 'אימון לשיחות מכירה' }] },
+  { who: 0, t: 'ואני רוצה סדר. מה מוכרים, בכמה, וכמה נשאר.', items: [{ step: 3, t: 'סל מוצרים עם מחירים' }, { step: 8, t: 'הצעה מנצחת' }, { step: 5, t: 'תוכנית עסקית' }, { step: 14, t: 'ניהול לקוחות' }] },
+  { who: 1, t: 'וכדי לגדול, שימצאו אותך גם כשאין לך זמן.', items: [{ step: 6, t: 'שם ולוגו' }, { step: 9, t: 'דף נחיתה' }, { step: 10, t: 'תוכן לכל החודש' }, { step: 13, t: 'בוט לווצאפ' }] },
 ];
 
 // ---------- the stage: 6 lines, 3 hard questions, 3 decisions ----------
@@ -262,6 +267,6 @@ export const BOT = {
 };
 
 export const TODAY = new Date(2026, 11, 14); // Monday 14.12.2026
-export const PRICE = { first: 1, month: 87 };
+export const PRICE = { first: 1, month: 87, bot: 149 }; // bot = connecting it to the customers' WhatsApp, an add-on (Amit 15.12)
 export const REMINDER = '10.1'; // day 27
 export const FIRST_CHARGE = '14.1';

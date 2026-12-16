@@ -1,11 +1,15 @@
-// "מה ייבנה מהפיץ' הזה" (Amit 15.12): every meaningful step (3-14), so the visitor sees how far each part
-// goes. A rail of 12 products; the open one shows what the pitch gave (from), the finished product as a
-// simulation, and the 3 things that get developed in that step. It plays by itself until touched.
-// All the simulations are the demo's (persona.md); texts only state what the step really does.
+// The partner's offer (Amit 16.12): everything the system builds, shown one by one, for 1 ₪; the payment opens on
+// this same screen (PayDialog in deal.js). A rail of 12 products (steps 3-14, the same 12 the sharks asked for);
+// the open one shows what the pitch gave (from), the finished product as a simulation, and what gets developed
+// in that step. It plays by itself until touched. All the simulations are the demo's (persona.md).
+// extra = what is NOT in the 1 ₪: said right there, never only in the small print.
 import { html, useState, useEffect, Icon, cx, money } from './lib.js';
-import { Button, SharkAvatar } from './components.js';
-import { HERO, LADDER, isDemoField } from './data.js';
-import { Says, Sim } from './pitch.js';
+import { SharkAvatar } from './components.js';
+import { HERO, LADDER, NEEDS, PRICE, REMINDER, FIRST_CHARGE, isDemoField } from './data.js';
+import { Sim } from './pitch.js';
+
+// The rail speaks in the sharks' own words, so it is clearly the same 12 things.
+const ASKED = Object.fromEntries(NEEDS.flatMap((n) => n.items.map((x) => [x.step, x.t])));
 
 const LOGO = 'assets/user/logo-football.png';
 const P = 'rounded-2xl bg-white ring-1 ring-line';
@@ -94,11 +98,24 @@ export const BUILT = [
   { step: 10, chap: 'מביאים לקוחות', name: 'מכונת תוכן', icon: 'calendar-days', from: (a) => a.pain, title: 'חודש של תוכן, מוכן', deep: ['פוסטים שמדברים ללקוח שלך', 'לוח לכל החודש', 'מותאם לכל רשת'], Sim: Content },
   { step: 11, name: 'לקוחות משלמים', icon: 'footprints', from: 'השעות שיש לך בשבוע', title: 'מה עושים ביום ראשון בבוקר', deep: ['משימות לפי השעות שלך', 'יעד פניות, שיחות וסגירות', 'השבוע הבא לומד מהשבוע הזה'], Sim: Week },
   { step: 12, chap: 'מוכרים יותר', name: 'חדר התרגול', icon: 'mic', from: 'השאלות של הכרישים', title: 'מתאמנים לפני השיחה האמיתית', deep: ['לקוחות מדומים מהתחום שלך', 'ההתנגדויות שבאמת ישאלו', 'משוב אחרי כל שיחה'], Sim: Practice },
-  { step: 13, name: 'בוט לווצאפ', icon: 'bot', from: 'כל מה שבנינו עד כאן', title: 'עונה גם כשאין לך זמן', deep: ['יודע את המחירים והשעות', 'עונה על התנגדויות', 'קובע שיחה במקומך'], Sim: Bot },
+  { step: 13, name: 'בוט לווצאפ', icon: 'bot', from: 'כל מה שבנינו עד כאן', title: 'עונה גם כשאין לך זמן', deep: ['יודע את המחירים והשעות', 'עונה על התנגדויות', 'קובע שיחה במקומך'], extra: `בונים ומנסים אותו ב-1 ₪. החיבור לווצאפ של הלקוחות: תוספת, ${PRICE.bot} ₪ לחודש, רק אם רוצים.`, Sim: Bot },
   { step: 14, name: 'ניהול לקוחות', icon: 'users', from: 'כל פנייה שנכנסת', title: 'אף לקוח לא נופל בין הכיסאות', deep: ['כל הפניות במקום אחד', 'תזכורת למי לחזור היום', 'מי שילם, ומי עוד לא'], Sim: Crm },
 ];
 
-export function Preview({ a, onNext }) {
+function PriceCard({ name, onPay, onLater }) {
+  return html`<aside class="rise relative rounded-3xl bg-white p-5 shadow-[0_20px_44px_-24px_rgba(45,62,102,.55)] ring-2 ring-brand-600">
+    <p class="fb-eyebrow mb-1">ההצעה שלי ל${name || 'עסק שלך'}</p>
+    <p class="flex items-baseline gap-2"><b class="font-display text-[62px] font-black leading-none text-brand-600">1 ₪</b><span class="text-[17px] font-bold leading-tight">לכל החודש<br />הראשון</span></p>
+    <ul class="my-4 space-y-2 text-[16px] font-semibold">${['כל 12 הדברים, עד הסוף', 'אני לידך בכל שלב', 'ביטול בקליק, בכל רגע'].map((x) => html`<li key=${x} class="flex items-center gap-2"><${Icon} name="check" size=${18} class="shrink-0 text-brand-600" />${x}</li>`)}</ul>
+    <button type="button" onClick=${onPay} class="fb-btn fb-btn-primary fb-btn-pencil inline-flex w-full items-center justify-center gap-2 !px-4 cursor-pointer"><${Icon} name="handshake" size=${22} />להתחיל ב-1 ₪</button>
+    <ol class="mt-4 space-y-1 rounded-xl bg-canvas px-3 py-2.5 text-[14px]">
+      ${[['היום', '1 ₪'], [REMINDER, 'תזכורת ממני'], [FIRST_CHARGE, `${PRICE.month} ₪ לחודש`]].map(([d, x]) => html`<li key=${d} class="flex justify-between"><b>${d}</b><span>${x}</span></li>`)}
+    </ol>
+    <button type="button" onClick=${onLater} class="mt-3 w-full text-center text-[14px] font-bold text-muted hover:text-brand-600 cursor-pointer">לא עכשיו</button>
+  </aside>`;
+}
+
+export function BigOffer({ a, onPay, onLater }) {
   const [at, setAt] = useState(0);
   const [auto, setAuto] = useState(true);
   const it = BUILT[at];
@@ -114,18 +131,18 @@ export function Preview({ a, onNext }) {
     if (b && rail.scrollWidth > rail.clientWidth) rail.scrollBy({ left: b.getBoundingClientRect().left - rail.getBoundingClientRect().left - rail.clientWidth / 2 + b.offsetWidth / 2, behavior: 'smooth' });
   }, [at]);
   const open = (k) => (setAuto(false), setAt((k + BUILT.length) % BUILT.length));
-  return html`<div class="mx-auto max-w-[1160px] px-4 py-5 md:px-8">
-    <div class="mb-4 flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
-      <div>
-        <h1 class="fb-h1 text-[29px] md:text-[38px]">מפיץ' אחד, <span class="fb-marker">עסק שלם</span></h1>
-        <p class="mt-1 text-[17px] text-ink-2">12 דברים שנבנה ביחד, כל אחד עד הסוף.${!isDemoField(a) && ' ההדמיות כאן הן של יואב, מאמן כדורגל.'}</p>
+  return html`<div class="mx-auto max-w-[1280px] px-4 py-5 max-md:pb-28 md:px-7">
+    <div class="mb-4 flex items-center gap-4">
+      <${SharkAvatar} size=${84} mood="happy" />
+      <div class="min-w-0">
+        <h1 class="fb-h1 text-[27px] leading-tight md:text-[38px]">כל מה שהם ביקשו, <span class="fb-marker">ב-1 ₪</span></h1>
+        <p class="mt-1 text-[16px] text-ink-2 md:text-[17px]">אני בונה איתך את כל ה-12, מהפיץ' שכבר יש לנו.${!isDemoField(a) && ' ההדמיות כאן הן של יואב, מאמן כדורגל.'}</p>
       </div>
-      <${Button} onClick=${onNext} class="max-md:hidden">לשמור את הפיץ' ולהתחיל<${Icon} name="arrow-left" size=${20} /><//>
     </div>
-    <div class="grid gap-4 md:grid-cols-[232px_minmax(0,1fr)]">
+    <div class="grid items-start gap-4 md:grid-cols-[196px_minmax(0,1fr)] lg:grid-cols-[196px_minmax(0,1fr)_272px]">
       <div data-rail role="tablist" aria-label="מה ייבנה" class="no-scrollbar -mx-4 flex gap-1.5 overflow-x-auto px-4 md:mx-0 md:flex-col md:gap-0.5 md:overflow-visible md:px-0">
         ${BUILT.map((b, k) => html`<button key=${b.step} type="button" role="tab" aria-selected=${k === at} onClick=${() => open(k)} class=${cx('relative flex shrink-0 items-center gap-2 overflow-hidden rounded-xl px-3 py-2 text-start text-[15px] font-bold cursor-pointer md:py-[7px]', k === at ? 'bg-brand-600 text-white' : 'bg-white ring-1 ring-line hover:bg-brand-50 md:bg-transparent md:ring-0')}>
-          <${Icon} name=${b.icon} size=${18} class=${k === at ? '' : 'text-brand-600'} /><span class="whitespace-nowrap">${b.name}</span><span class=${cx('ms-auto text-[12px] font-bold max-md:hidden', k === at ? 'text-white/80' : 'text-faint')}>שלב ${b.step}</span>
+          <${Icon} name=${b.icon} size=${18} class=${k === at ? '' : 'text-brand-600'} /><span class="whitespace-nowrap">${ASKED[b.step]}</span><${Icon} name="check" size=${16} class=${cx('ms-auto max-md:hidden', k === at ? 'text-white' : 'text-brand-600')} />
           ${k === at && auto && html`<span key=${at} class="rail-fill absolute inset-x-0 bottom-0 h-[3px] bg-gold"></span>`}
         </button>`)}
       </div>
@@ -136,11 +153,13 @@ export function Preview({ a, onNext }) {
         </div>
         <div key=${at} class="flex min-h-[318px] flex-1 flex-col justify-center"><${it.Sim} /></div>
         <ul key=${`d${at}`} class="mt-4 grid gap-x-5 gap-y-1.5 text-[15px] font-bold md:grid-cols-3">${it.deep.map((t, i) => html`<li key=${t} class="rise flex items-center gap-2" style=${{ animationDelay: `${500 + i * 180}ms` }}><span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-600 text-white"><${Icon} name="check" size=${14} /></span>${t}</li>`)}</ul>
+        ${it.extra && html`<p class="rise mt-3 rounded-xl bg-warn-50 px-3 py-2 text-[14px] font-semibold text-warn">${it.extra}</p>`}
       </section>
+      <div class="md:max-lg:col-span-2"><${PriceCard} name=${a.name} onPay=${onPay} onLater=${onLater} /></div>
     </div>
-    <div class="mt-4 flex flex-wrap items-center gap-4">
-      <div class="flex min-w-0 flex-1 basis-[300px] items-center gap-3"><${SharkAvatar} size=${56} mood="happy" /><${Says} class="max-w-[58ch]">אף אחד מאלה לא נשאר טיוטה. אני שואל, מציע ומדייק איתך, עד שזה מוכן ללקוחות. מתחילים ב-3 התנאים של הכרישים.<//></div>
-      <${Button} onClick=${onNext} class="max-md:w-full md:hidden">לשמור את הפיץ' ולהתחיל<${Icon} name="arrow-left" size=${20} /><//>
+    <div class="pb-safe fixed inset-x-0 bottom-0 z-20 flex items-center gap-3 border-t border-line bg-white px-4 py-2.5 md:hidden">
+      <span class="leading-tight"><b class="block font-display text-[20px] font-black">הכול ב-1 ₪</b><span class="text-[12px] text-muted">אחר כך ${PRICE.month} ₪ לחודש</span></span>
+      <button type="button" onClick=${onPay} class="fb-btn fb-btn-primary fb-btn-pencil ms-auto !h-12 !px-6 !text-[17px] cursor-pointer">להתחיל</button>
     </div>
   </div>`;
 }
