@@ -2,12 +2,12 @@
 // right place in the free chapters and after them. One function, bizOf(s), reads the whole state and gives
 // each step its products, client, answers, costs and plan. Nothing is asked twice, and nothing of the demo
 // shows up in another business. In the system the model does this from the same answers.
-import { picks, joinHe, isDemoField, asksOf, LADDER, CORE, STEP4, STEP5, MIX, MONTH_TASKS, BOT, PRICE_ASK } from './data.js';
+import { picks, joinHe, isDemoField, objectionOf, LADDER, CORE, STEP4, STEP5, MIX, MONTH_TASKS, BOT, PRICE_ASK } from './data.js';
 import { fieldOf, whereOf } from './ideas.js';
 
 const clean = (v) => String(v || '').trim().replace(/[.\s]+$/, '');
 export const FROM_PITCH = 'מהפיץ\' שלך';
-const FROM_STAGE = 'מהתשובה שלך לכרישים';
+const FROM_STAGE = 'מהתיקון שלנו לפיץ\'';
 
 // "איך זה עובד" → kinds of products.
 const KINDS = [
@@ -55,7 +55,7 @@ export function bizOf(s) {
   const grows = said.scale ? ['group', ...(demo ? ['camp'] : [])] : [];
   const ladder = pool
     .map((p) => (p.id === core.kind ? one : p))
-    .map((p) => ({ ...p, from: (p.id === 'one' ? false : has(p.id)) ? FROM_PITCH : grows.includes(p.id) ? FROM_STAGE : null }));
+    .map((p) => ({ ...p, from: (p.id === 'one' ? false : has(p.id)) ? 'משלב 2' : grows.includes(p.id) ? FROM_STAGE : null }));
   const basket = s.basket || [];
   const inBasket = ladder.filter((p) => basket.includes(p.id));
 
@@ -64,15 +64,14 @@ export function bizOf(s) {
   const toldPrice = told ? Number(told[1].replace(/,/g, '')) : null;
 
   // ---- the client
-  const ask0 = asksOf(a, 0);
-  const strong = (i) => ask0[i].opts.find((o) => o.k === 'strong').t;
+  const ob = objectionOf(a);
   const row = (id, k, v, from) => ({ id, k, v: edits[id] || v, from });
   const client = [
     row('moment', 'הרגע שבו הם מחפשים', said.moment?.t || (demo ? STEP4.moment : `כשזה קורה שוב: ${clean(a.pain)}.`), said.moment && FROM_STAGE),
     row('where', 'איפה הם נמצאים', said.where?.t || whereOf(a), said.where && FROM_STAGE),
-    row('objection', 'ההתנגדות הכי נפוצה', `"${ask0[1].q}"`, 'מהשאלה של הכרישים'),
-    row('reply', 'מה עונים עליה', said.objection?.t || strong(1), said.objection && FROM_STAGE),
-    ...(said.think ? [row('think', 'כשאומרים "אני אחשוב על זה"', said.think.t, FROM_STAGE)] : []),
+    // "יש פניות, אבל לא סוגרים": the objection is the one the shark said, and the answer was prepared together.
+    row('objection', 'ההתנגדות הכי נפוצה', said.think ? '"אני אחשוב על זה"' : `"${ob.q}"`, said.think && FROM_STAGE),
+    row('reply', 'מה עונים עליה', said.think?.t || ob.reply, said.think && FROM_STAGE),
   ];
   const by_ = Object.fromEntries(client.map((r) => [r.id, r]));
 
@@ -121,7 +120,7 @@ export function bizOf(s) {
 export function knownIn(n, s) {
   const b = bizOf(s);
   if (n === 1) return { in: [b.field], left: [] };
-  if (n === 2) return { in: ['התחום', 'הלקוח', 'הבעיה', 'מה מייחד', 'איך זה עובד', 'מי משלם', ...(b.years ? ['הניסיון'] : []), ...(s.hours ? ['שעות בשבוע'] : [])], left: s.hours ? [] : ['שעות בשבוע'] };
+  if (n === 2) return { in: ['התחום', 'הלקוח', 'הבעיה', 'מה מייחד', ...(s.a.how ? ['איך זה עובד'] : []), 'מי משלם', ...(b.years ? ['הניסיון'] : []), ...(s.hours ? ['שעות בשבוע'] : [])], left: [...(s.a.how ? [] : ['איך זה עובד']), ...(s.hours ? [] : ['שעות בשבוע'])] };
   if (n === 3) {
     const more = b.ladder.filter((p) => p.from).map((p) => p.name.split(/[:,]/)[0]);
     return { in: ['המוצר המרכזי', ...more, ...(b.proof ? ['איך רואים שזה עובד'] : []), ...(s.price || b.toldPrice ? ['המחיר'] : [])], left: [...(s.price || b.toldPrice ? [] : ['המחיר']), ...(more.length || s.basket?.length ? [] : ['מוצר משלים'])] };
@@ -132,4 +131,4 @@ export function knownIn(n, s) {
   }
   return { in: [...(s.price ? ['המחירים'] : []), ...(s.hours ? ['השעות'] : []), 'ההוצאות (טיוטה)'], left: [...(s.stage ? [] : ['איפה העסק עומד']), ...(s.goal ? [] : ['היעד']), ...(s.cash == null ? ['הכסף של היום'] : [])] };
 }
-const SHORT = { moment: 'מתי הם מחפשים', where: 'איפה הם נמצאים', objection: 'ההתנגדות', reply: 'התשובה להתנגדות', think: '"אחשוב על זה"' };
+const SHORT = { moment: 'מתי הם מחפשים', where: 'איפה הם נמצאים', objection: 'ההתנגדות', reply: 'התשובה להתנגדות' };

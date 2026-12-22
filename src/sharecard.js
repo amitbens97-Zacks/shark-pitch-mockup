@@ -14,6 +14,7 @@ const load = (src) =>
 async function sharkImage(svg) {
   const s = svg.cloneNode(true);
   s.setAttribute('viewBox', '0 -16 240 320');
+  s.style.overflow = 'visible';
   s.setAttribute('width', '480');
   s.setAttribute('height', '640');
   s.removeAttribute('class');
@@ -83,7 +84,7 @@ export async function shareCard({ svgs, ins, name, line }) {
     x.fill();
     x.stroke();
     x.fillStyle = '#111a35';
-    x.fillText(ok ? 'אני בפנים!' : 'כמעט', 0, 10);
+    x.fillText(ok ? 'אני בפנים!' : 'מחכה ללקוח', 0, 10);
     x.restore();
   });
 

@@ -1,175 +1,186 @@
-// "הפיץ' לכריש": one story with one character, in three acts (order changed by Amit, 16.12).
-//   1. Signup first, then the pitch: 5 core questions → the partner writes 6 spoken lines → the stage with three
-//      hard sharks and one partner → 3 decisions → the three sharks say what it takes to become a successful
-//      business: the 12 things the system builds (NEEDS), each one an empty box.
+// "הפיץ' לכריש": one story in three acts (order and content approved by Amit, 22.12).
+// The problem it solves: "אני טוב במה שאני עושה, אבל אין לי מספיק לקוחות, ואני לא יודע למה".
+//   1. Signup → 4 short questions → round 1, ALONE, in the visitor's own words. Nobody is in, and each shark says
+//      out loud what customers think and never say (reasonsOf). The fourth shark gets up from their table, crosses to
+//      the visitor's side and stays there for good. Together they fix the 3 reasons → round 2, TOGETHER →
+//      one message to a real customer, today → what the system builds against each reason (NEEDS, 12 items).
 //   2. The partner's offer: all 12, shown one by one, for 1 ₪, and the payment opens on that same screen.
-//   3. Building: the steps, already filled from the pitch and from the answers to the sharks (known.js), then the
-//      business plan and the plan for the month.
+//   3. Building: the steps, already filled from the pitch (known.js), the business plan and the plan for the month.
 //      "לא עכשיו" on the offer → the two free chapters stay open, and the offer waits on the home page and comes
 //      back at the end of step 5 (plan → month → bot → deal).
 // Demo = the shared football coach (persona.md), addressed as "אתה".
 
-import { sayOfPain, whereOf } from './ideas.js';
+import { sayOfPain, sharpen, ideasFor, whereList, momentList } from './ideas.js';
 
 export const PARTNER = { name: 'הכריש', role: 'השותף העסקי' };
 export const DEMO = 'football';
 
-// ---------- act 1: the pitch to the sharks, with one shark on your side ----------
-// The name comes from the signup. Then the core questions of step 2 "אני והעסק" (app ids: digital_service_field,
-// target_digital_audience, customer_pain_point, unique_selling_point, delivery_model).
-// The field has NO suggestions (Amit 15.12). "למי" and "הבעיה" get the partner's smart suggestions, and
-// an answer that is too general gets sharpened in the same direction (ideas.js).
-// tip = the partner's whisper. options: t = the answer, say = how it sounds on stage.
-export const PITCH_Q = [
-  { id: 'name', label: 'השם', q: 'איך קוראים לך?', tip: 'אני הכריש השותף שלך. מכאן אנחנו ביחד.', place: 'השם הפרטי' },
-  { id: 'field', label: 'התחום', q: 'מה התחום שלך?', tip: 'במילים שלך, כמו שמספרים לחבר. הניסוח עליי.' },
-  { id: 'who', label: 'למי', q: 'למי מוכרים?', tip: 'כמה שיותר מדויק. "לכולם" זה אף אחד.', smart: true },
-  { id: 'pain', label: 'הבעיה', q: 'איזו בעיה זה פותר להם?', tip: 'רגע אחד שרואים בעיניים שווה יותר מהסבר ארוך.', smart: true },
-  {
-    id: 'why', label: 'מה מייחד', q: 'למה דווקא אתם?', tip: 'כאן מספרים עובדים הכי טוב. אפשר לבחור כמה.', multi: true,
-    options: [
-      { t: '8 שנים שחקן בליגה הלאומית', say: '8 שנים שיחקתי בליגה הלאומית', pro: true },
-      { t: '6 שנים מאמן במחלקת נוער', say: '6 שנים אימנתי במחלקת נוער', pro: true },
-      { t: 'מאמן מוסמך מווינגייט', say: 'יש לי תעודת מאמן מווינגייט' },
-    ],
-    starters: ['עברתי את זה בעצמי', 'יש לי שיטה שבניתי לבד', '10 שנות ניסיון ב'],
-  },
-  {
-    id: 'how', label: 'איך זה עובד', q: 'איך זה עובד?', tip: 'משפט אחד מספיק. אפשר לבחור כמה.', multi: true,
-    options: [{ t: 'אימונים אישיים' }, { t: 'קבוצות קטנות של עד 6 ילדים' }, { t: 'מחנות בחופשות' }, { t: 'אונליין' }],
-    general: [{ t: 'פגישות אישיות' }, { t: 'קבוצה קטנה' }, { t: 'תהליך של 10 מפגשים' }, { t: 'אונליין' }],
-  },
+// ---------- act 1: the pitch to the sharks ----------
+// The name comes from the signup. These 4 are asked before round 1, with no help on purpose: the sharks react to
+// what the visitor really says. "today" decides what the third shark says and which message goes out at the end.
+export const TODAY_IS = [
+  { id: 'few', t: 'כמעט אין פניות' },
+  { id: 'think', t: 'יש פניות, אבל לא סוגרים' },
+  { id: 'start', t: 'עוד אין לקוחות' },
 ];
-export const DEMO_PITCH = {
-  name: 'יואב',
-  field: 'אימוני כדורגל',
-  who: 'ילדים בני 9-13 שכבר משחקים במחלקת נוער',
-  pain: 'מתאמן 3 פעמים בשבוע ועדיין יושב על הספסל',
-  why: '8 שנים שחקן בליגה הלאומית, 6 שנים מאמן במחלקת נוער',
-  how: 'אימונים אישיים, קבוצות קטנות של עד 6 ילדים',
+export const PITCH_Q = [
+  { id: 'today', q: 'מה קורה אצלך היום?', pick: TODAY_IS },
+  { id: 'field', q: 'מה התחום שלך?', place: 'למשל: טיפול זוגי' },
+  { id: 'who', q: 'למי מוכרים?', place: 'במילים שלך' },
+  { id: 'why', q: 'למה דווקא אצלך?', place: 'למשל: 10 שנות ניסיון' },
+];
+// The rows of step 2 that the pitch fills. "איך זה עובד" is asked there (HOW).
+export const PITCH_ROWS = [{ id: 'field', label: 'התחום' }, { id: 'who', label: 'למי' }, { id: 'pain', label: 'הבעיה' }, { id: 'why', label: 'מה מייחד' }, { id: 'how', label: 'איך זה עובד' }];
+export const HOW = {
+  q: 'איך זה עובד? אפשר לבחור כמה',
+  options: ['אימונים אישיים', 'קבוצות קטנות של עד 6 ילדים', 'מחנות בחופשות', 'אונליין'],
+  general: ['פגישות אישיות', 'קבוצה קטנה', 'תהליך של 10 מפגשים', 'אונליין'],
 };
+// Known answers to "why", and how each one sounds on stage.
+const WHY = [
+  { t: '8 שנים שחקן בליגה הלאומית', say: '8 שנים שיחקתי בליגה הלאומית', pro: true },
+  { t: '6 שנים מאמן במחלקת נוער', say: '6 שנים אימנתי במחלקת נוער', pro: true },
+];
+// What Yoav answers alone, and what it became after the fix.
+export const DEMO_RAW = { name: 'יואב', today: 'few', field: 'אימוני כדורגל', who: 'ילדים', why: '8 שנים שחקן בליגה הלאומית, 6 שנים מאמן במחלקת נוער' };
+export const DEMO_PITCH = { ...DEMO_RAW, who: 'ילדים בני 9-13 שכבר משחקים במחלקת נוער', pain: 'מתאמן 3 פעמים בשבוע ועדיין יושב על הספסל' };
+export const DEMO_HOW = 'אימונים אישיים, קבוצות קטנות של עד 6 ילדים';
 export const isDemoField = (a) => /כדורגל/.test(a.field || '');
 
-// The script: the partner turns the answers into 6 spoken lines. A short hello first (Amit 15.12), then
-// the problem. First person without gender. In the system the model writes it.
+// The pitch: 5 lines. First person without gender. In the system the model writes them.
+// whisper = what the partner says beside the line in round 2.
 export const BEATS = [
-  { id: 'hi', label: 'קודם כול, שלום', note: 'קצר. שם ומה עושים, וממשיכים.', whisper: 'לחייך, להגיד שלום. אני לידך.', needs: ['name', 'field'] },
-  { id: 'open', label: 'הבעיה', note: 'כאן הם מפסיקים להסתכל בטלפון.', whisper: 'עכשיו הבעיה. לאט, שיראו אותה.', needs: ['pain'] },
-  { id: 'what', label: 'למי זה', note: 'מי שזה בשבילו מזהה את עצמו.', whisper: 'עכשיו למי. מדויק זה חזק.', needs: ['who'] },
-  { id: 'why', label: 'למה דווקא אני', note: 'שנים ומספרים, לא סיסמאות.', whisper: 'פה להאט. זה החלק שאי אפשר להעתיק.', needs: ['why'] },
-  { id: 'how', label: 'איך זה עובד', note: 'קצר. הפרטים מגיעים בשאלות.', whisper: 'קצר ופשוט. אם חסר להם, הם ישאלו.', needs: ['how'] },
-  { id: 'close', label: 'מה קונים באמת', note: 'זה המשפט שהם יזכרו.', whisper: 'המשפט האחרון. להסתכל להם בעיניים.', needs: ['name', 'field', 'who', 'pain', 'why', 'how'] },
+  { id: 'hi' },
+  { id: 'open', whisper: 'פותחים בבעיה. לאט, שיראו אותה.' },
+  { id: 'what', whisper: 'עכשיו למי. מדויק זה חזק.' },
+  { id: 'why', whisper: 'פה להאט. את זה אי אפשר להעתיק.' },
+  { id: 'close', whisper: 'המשפט שהם יזכרו.' },
 ];
 const clean = (v) => String(v || '').trim().replace(/[.\s]+$/, '');
 const parts = (v) => clean(v).split(/,\s+|,(?!\d)/).filter(Boolean);
 // The chosen suggestions one by one, and whatever was typed stays as it was typed (its own commas included).
 export const picks = (id, v) => {
-  const q = PITCH_Q.find((x) => x.id === id);
-  const known = [...(q.options || []), ...(q.general || [])].map((o) => o.t);
+  const known = id === 'why' ? WHY.map((o) => o.t) : id === 'how' ? [...HOW.options, ...HOW.general] : [];
   const all = parts(v);
   const own = all.filter((x) => !known.includes(x)).join(', ');
   return [...all.filter((x) => known.includes(x)), own].filter(Boolean);
 };
 export const joinHe = (l) => (l.length < 2 ? l.join('') : `${l.slice(0, -1).join(', ')} ${/^[א-ת]/.test(l.at(-1)) ? 'ו' : 'ו-'}${l.at(-1)}`);
-const optOf = (id, t) => PITCH_Q.find((q) => q.id === id).options.find((o) => o.t === t);
-export function scriptOf(a) {
-  const why = picks('why', a.why);
-  const pro = why.some((w) => optOf('why', w)?.pro);
+const optOf = (t) => WHY.find((o) => o.t === t);
+const forWho = (v) => clean(v).replace(/^ל(?=כל |כולם)/, '');
+const hiOf = (a) => `היי, אני ${clean(a.name)}, ויש לי עסק של ${clean(a.field)}.`;
+const whySay = (a) => joinHe(picks('why', a.why).map((w) => optOf(w)?.say || w));
+// Round 1: exactly what the visitor wrote, nothing improved.
+export const firstLines = (a) => ({
+  hi: a.name && a.field ? hiOf(a) : '',
+  who: a.who ? `זה בשביל ${forWho(a.who)}.` : '',
+  why: a.why ? `למה דווקא אצלי? ${whySay(a)}.` : '',
+});
+// Round 2: after the fix.
+export function scriptOf(a, said = {}) {
+  const pro = picks('why', a.why).some((w) => optOf(w)?.pro);
   return {
-    hi: a.name ? `היי, אני ${clean(a.name)}${a.field ? `, ויש לי עסק של ${clean(a.field)}` : ''}.` : '',
+    hi: hiOf(a),
     open: a.pain ? sayOfPain(a.pain) || `הבעיה שחוזרת אצל הלקוחות שלי: ${clean(a.pain)}.` : '',
-    what: a.who ? `העסק שלי נבנה בדיוק בשביל זה: ${clean(a.who).replace(/^ל(?=כל |כולם)/, '')}.` : '',
-    why: a.why ? `למה דווקא אני? ${joinHe(why.map((w) => optOf('why', w)?.say || w))}.${pro && isDemoField(a) ? ' ברור לי מה מאמן בודק כשהוא בוחר הרכב.' : ''}` : '',
-    how: a.how ? `איך זה עובד: ${joinHe(picks('how', a.how))}.` : '',
+    what: `זה בשביל ${forWho(a.who)}.${said.moment ? ` הם מחפשים אותי ${clean(said.moment.t)}.` : ''}`,
+    why: `למה דווקא אצלי? ${whySay(a)}.${pro && isDemoField(a) ? ' ברור לי מה מאמן בודק כשהוא בוחר הרכב.' : ''}`,
     close: isDemoField(a) ? 'ההורים לא קונים אימונים. הם קונים את השבת שבה הבן עולה בהרכב.' : 'הלקוחות שלי לא קונים שירות. הם קונים את היום שבו הבעיה הזאת מאחוריהם.',
   };
 }
 
-// While the partner shark writes (show the work).
-export const WRITING = ['פותח בשלום קצר', 'שם את הבעיה לפני הכול', 'הופך תשובות למשפטים שאומרים', 'מוסיף סיום שזוכרים'];
-
 // The panel: our own characters, no names anywhere (Amit 16.12). asks = what they still want to know in that step.
+// The fourth one at the table is the partner (index 3 on stage). He never judges; he gets up.
 export const PANEL = [
-  { id: 'numbers', asks: 'כמה נשאר בסוף החודש?', step: 5, yes: 'חיפשתי איפה זה נופל. לא מצאתי. אני בפנים.', no: 'קרוב. עוד תשובה אחת עם מספר, ואני בפנים.' },
-  { id: 'growth', asks: 'כמה זה עולה?', step: 3, yes: 'אני רואה כמה גדול זה יכול להיות. אני בפנים.', no: 'יש פה משהו. תשובה אחת יותר חדה, ואני בפנים.' },
-  { id: 'clients', asks: 'איפה מוצאים את הלקוחות?', step: 4, yes: 'אני כבר יודעת למי לספר על זה. אני בפנים.', no: 'אני רוצה להכיר את הלקוח יותר טוב. ואז אני בפנים.' },
+  { id: 'numbers', asks: 'כמה נשאר בסוף החודש?', step: 5 },
+  { id: 'growth', asks: 'כמה זה עולה?', step: 3 },
+  { id: 'clients', asks: 'מתי הם מחפשים אותך?', step: 4 },
 ];
 
-// What it takes to become a successful business, said by the sharks one after the other (Amit 16.12).
-// Every item is a product of the system (step = BUILT in preview.js).
-export const NEEDS = [
-  { who: 2, t: 'קודם הלקוחות. לדעת בדיוק מי הם, ומה אומרים להם.', items: [{ step: 4, t: 'נישה מדויקת' }, { step: 7, t: 'מסרים שמוכרים' }, { step: 11, t: 'תוכנית לכל שבוע' }, { step: 12, t: 'אימון לשיחות מכירה' }] },
-  { who: 0, t: 'ואני רוצה סדר. מה מוכרים, בכמה, וכמה נשאר.', items: [{ step: 3, t: 'סל מוצרים עם מחירים' }, { step: 8, t: 'הצעה מנצחת' }, { step: 5, t: 'תוכנית עסקית' }, { step: 14, t: 'ניהול לקוחות' }] },
-  { who: 1, t: 'וכדי לגדול, שימצאו אותך גם כשאין לך זמן.', items: [{ step: 6, t: 'שם ולוגו' }, { step: 9, t: 'דף נחיתה' }, { step: 10, t: 'תוכן לכל החודש' }, { step: 13, t: 'בוט לווצאפ' }] },
-];
-
-// ---------- the stage: 6 lines, 3 hard questions, 3 decisions ----------
-// The order on stage. { ask: i } = PANEL[i] stops the pitch with a question.
-export const SHOW = ['hi', 'open', 'what', { ask: 1 }, 'why', 'how', { ask: 0 }, { ask: 2 }, 'close'];
-// After each line: who reacts, what they say, and how much interest every shark gains.
-export const REACT = {
-  hi: { who: 2, t: 'נעים מאוד. אז מה הסיפור?', gain: [2, 2, 5] },
-  open: { who: 0, t: 'הבעיה ברורה. נראה אם יש פתרון.', gain: [7, 5, 6], mood: 'doubt', time: 10 },
-  what: { who: 1, t: 'מדויק. סוף סוף לא "לכולם".', gain: [4, 7, 6] },
-  why: { who: 2, t: 'רגע, עכשיו זה מעניין.', gain: [6, 6, 7], time: 10 },
-  how: { who: 1, t: 'פשוט. אני בעד פשוט.', gain: [6, 6, 4] },
-  close: { who: 2, t: 'וואו. את המשפט הזה אני לוקחת הביתה.', gain: [7, 7, 8], mood: 'wow' },
-};
-// The minute (Amit 16.12): the clock runs from the first word, and the sharks keep adding time: for a line that
-// caught them (time above), for a strong answer, and for a comeback. Nobody is cut off: when it gets low they add more
-// (rescue), once per moment, and after that the clock waits.
-export const CLOCK = { start: 60, strong: 15, saved: 10, low: 5, rescue: 15 };
-export const METER = { start: 25, in: 70, strong: 30, ok: 8, weak: -10, saved: { ok: 18, weak: 34 } };
-// Each question: 3 ready answers. The strong one convinces. On the others the shark pushes back, and
-// the partner steps in with the same direction, sharper (boost). So nobody is ever left alone or fails.
-const A = (strong, ok, weak) => [{ k: 'weak', t: weak[0], re: weak[1] }, { k: 'strong', t: strong[0], re: strong[1] }, { k: 'ok', t: ok[0], re: ok[1] }];
-const DEMO_ASKS = [
-  {
-    1: { q: 'הוא כבר מתאמן בקבוצה 3 פעמים בשבוע. אז בשביל מה צריך אותך?', hint: 'בקבוצה יש 20 ילדים ומאמן אחד.', boost: 'אותו כיוון, עם מספר:',
-      opts: A(['בקבוצה המאמן מסתכל על 20 ילדים. אצלי כל האימון עליו.', 'טוב. זה מחזיק.'], ['האימונים שלי אישיים, אז יש יותר תשומת לב.', 'את זה כולם אומרים.'], ['עוד אימון אף פעם לא מזיק.', 'בשביל זה לא פותחים ארנק.']) },
-    0: { q: 'איך ההורה יודע שזה עובד, ולא סתם משלם?', hint: 'לתת לו משהו שאפשר לבדוק.', boost: 'אותה כוונה, רק שאפשר לבדוק אותה:',
-      opts: A(['כל 4 שבועות ההורים מקבלים דו״ח: מה השתפר, ומה עובדים עליו עכשיו.', 'סוף סוף מישהו שמודד.'], ['רואים את זה על המגרש.', 'מי רואה? מתי?'], ['זה תהליך, צריך לתת לזה זמן.', 'תהליך זה לא תוצאה.']) },
-    2: { q: 'איזה הורה מתקשר אליך הערב? ולמה דווקא הערב?', hint: 'לחשוב על הורה אחד, בדרך הביתה מהמשחק.', boost: 'אותו הורה, ברגע אחד מדויק:',
-      opts: A(['הורה שהבן שלו חזר היום מהמשחק ולא עלה לדקה. הערב זה כואב.', 'אני רואה אותו מול העיניים.'], ['הורים שרוצים שהילד ישתפר.', 'אלה כל ההורים בארץ.'], ['כל מי שהילד שלו אוהב כדורגל.', 'כולם זה אף אחד.']) },
-  },
-  {
-    1: { q: 'הורה אומר לך "אני אחשוב על זה". מה עונים לו?', hint: 'לא לוותר ולא ללחוץ. לשאול.', boost: 'אותה נימה, רק שהשיחה ממשיכה:',
-      opts: A(['מה חשוב לך לדעת לפני שמחליטים? אימון ההיכרות עונה בדיוק על זה.', 'יפה. השיחה עוד בחיים.'], ['בסדר גמור, אני כאן אם צריך.', 'הוא לא יחזור.'], ['יש הנחה אם סוגרים עכשיו.', 'מכרת בזול לפני שהוא ביקש.']) },
-    0: { q: 'ביום יש 24 שעות. איך העסק הזה גדל?', hint: 'אותה שעה, יותר ילדים.', boost: 'אותו כיוון, עם דרך:',
-      opts: A(['קבוצות קטנות של עד 6 ילדים ומחנות בחופשות. אותה שעה, יותר ילדים.', 'זה כבר מודל.'], ['עם הזמן המחיר יעלה.', 'לכמה? ומי ישלם?'], ['אפשר לעבוד יותר שעות.', 'אז זה לא עסק, זו עבודה.']) },
-    2: { q: 'איפה מוצאים 20 הורים כאלה כבר מחר?', hint: 'ליד מי הם עומדים בשבת?', boost: 'אותו כיוון, עם כתובת:',
-      opts: A(['בקבוצות הווצאפ של ההורים במחלקה, ובשבת ליד המגרש.', 'ברור לאן הולכים מחר בבוקר.'], ['ברשתות החברתיות.', 'איפה בדיוק? יש שם מיליונים.'], ['הם כבר ימצאו אותי.', 'איך? הם עוד לא שמעו עליך.']) },
-  },
-];
-const otherAsks = (a) => {
-  const why = joinHe(picks('why', a.why).slice(0, 2)) || 'ניסיון שאין לאחרים';
-  const who = clean(a.who) || 'מי שצריך את זה עכשיו';
+// ---------- why customers do not buy: one reason per shark, from what was really said in round 1 ----------
+// kind = what gets fixed. The clients shark never says "לא הבנתי אם זה בשבילי" to somebody who was already precise.
+// In the system the model writes the three reasons and the options from the answers.
+export function reasonsOf(raw) {
+  const broad = !!sharpen('who', raw.who, raw);
   return [
-    {
-      1: { q: 'יש עוד הרבה שעושים את זה. למה דווקא אצלך?', hint: 'לחזור למה שיש רק לך. בלי להתנצל.', boost: 'אותו כיוון, עם מה שיש רק לך:',
-        opts: A([`כי יש לי משהו שאין להם: ${why}.`, 'טוב. זה מחזיק.'], ['כי אכפת לי מהלקוחות שלי.', 'לכולם אכפת.'], ['כי המחיר שלי נמוך יותר.', 'מחר יהיה מישהו זול יותר.']) },
-      0: { q: 'איך הלקוח יודע שזה עובד, ולא סתם משלם?', hint: 'לתת לו משהו שאפשר לבדוק.', boost: 'אותה כוונה, רק שאפשר לבדוק אותה:',
-        opts: A(['בפגישה הראשונה קובעים יעד אחד. כל חודש בודקים אותו ביחד.', 'סוף סוף מישהו שמודד.'], ['הלקוחות מרגישים את זה.', 'הרגשה זה לא מספר.'], ['זה תהליך, צריך לתת לזה זמן.', 'תהליך זה לא תוצאה.']) },
-      2: { q: 'מי מתקשר אליך הערב? ולמה דווקא הערב?', hint: 'לחשוב על אדם אחד, ולא על קהל.', boost: 'אותם אנשים, ברגע אחד מדויק:',
-        opts: A([`${who}. הערב זה קרה להם שוב, ונמאס להם.`, 'אני רואה אותם מול העיניים.'], ['אנשים שצריכים עזרה.', 'כולם צריכים עזרה במשהו.'], ['כל מי שרוצה.', 'כולם זה אף אחד.']) },
-    },
-    {
-      1: { q: 'לקוח אומר לך "אני אחשוב על זה". מה עונים לו?', hint: 'לא לוותר ולא ללחוץ. לשאול.', boost: 'אותה נימה, רק שהשיחה ממשיכה:',
-        opts: A(['מה חשוב לך לדעת לפני שמחליטים? אפשר לענות על זה עכשיו.', 'יפה. השיחה עוד בחיים.'], ['בסדר גמור, אני כאן אם צריך.', 'הוא לא יחזור.'], ['יש הנחה אם סוגרים עכשיו.', 'מכרת בזול לפני שהוא ביקש.']) },
-      0: { q: 'ביום יש 24 שעות. איך העסק הזה גדל?', hint: 'אותה שעה, יותר לקוחות.', boost: 'אותו כיוון, עם דרך:',
-        opts: A(['חלק מהעבודה אישית, וחלק בקבוצה קטנה. אותה שעה, יותר לקוחות.', 'זה כבר מודל.'], ['עם הזמן המחיר יעלה.', 'לכמה? ומי ישלם?'], ['אפשר לעבוד יותר שעות.', 'אז זה לא עסק, זו עבודה.']) },
-      2: { q: 'איפה מוצאים 20 לקוחות כאלה כבר מחר?', hint: 'איפה הם כבר שואלים על זה?', boost: 'אותו כיוון, עם כתובת:',
-        opts: A([whereOf(a), 'ברור לאן הולכים מחר בבוקר.'], ['ברשתות החברתיות.', 'איפה בדיוק? יש שם מיליונים.'], ['הם כבר ימצאו אותי.', 'איך? הם עוד לא שמעו עליך.']) },
-    },
+    broad
+      ? { who: 2, kind: 'who', say: `"${clean(raw.who)}"? לא הבנתי אם זה בשבילי.` }
+      : { who: 2, kind: 'moment', say: 'הבנתי למי זה. לא הבנתי למה דווקא עכשיו.' },
+    { who: 0, kind: 'pain', say: 'הבנתי מי אתה. לא הבנתי למה לשלם על זה.' },
+    raw.today === 'think'
+      ? { who: 1, kind: 'think', say: 'הייתי אומר לך "אני אחשוב על זה", ונעלם.' }
+      : raw.today === 'start'
+        ? { who: 1, kind: 'where', say: 'אין עוד לקוחות. אז מאיפה יגיע הראשון?' }
+        : { who: 1, kind: 'where', say: 'בלי הדלת הזאת לא הייתי יודע שאתה קיים.' },
   ];
+}
+// The fix of each reason: the question, and one line from the partner.
+export const FIX = {
+  who: { q: 'למי זה, בדיוק?', tip: 'כשזה מדויק, הלקוח הנכון מזהה את עצמו.' },
+  moment: { q: 'מתי הם מחפשים אותך?', tip: 'ברגע הזה הם מחליטים. נדבר עליו.' },
+  pain: { q: 'איזו בעיה נגמרת?', tip: 'אנשים משלמים כדי שבעיה תיגמר.' },
+  where: { q: 'איפה הלקוח הבא שלך?', tip: 'מקום אחד, שבו הם כבר נמצאים.' },
+  think: { q: 'ומה עונים ל"אני אחשוב על זה"?', tip: 'לא לוותר ולא ללחוץ. לשאול.' },
 };
-// round 0 = the first time; "עוד סיבוב" asks new questions.
-export const asksOf = (a, round = 0) => (isDemoField(a) ? DEMO_ASKS : otherAsks(a))[round % 2];
+const THINK = ['מה חשוב לך לדעת לפני שמחליטים?', 'מה היה צריך לקרות כדי שזה יהיה כן?', 'בוא נקבע עכשיו מתי מדברים שוב. יום שלישי מתאים?'];
+export function fixOptions(kind, raw) {
+  if (kind === 'who') return sharpen('who', raw.who, raw).options.map((o) => o.t);
+  if (kind === 'pain') return ideasFor('pain', raw).map((o) => o.t);
+  return kind === 'moment' ? momentList(raw) : kind === 'where' ? whereList(raw) : THINK;
+}
+// Where an answer of the fix is kept: in the pitch itself, or for step 4 (known.js).
+export const inPitch = (kind) => kind === 'who' || kind === 'pain';
+export const DEMO_SAID = { where: { t: 'קבוצות הווצאפ של ההורים במחלקה' } };
 
-// Where each answer on the stage lands in the free chapters (known.js): [round][shark].
-// Only a convincing answer, or one in the visitor's own words, is kept.
-export const FILLS = [{ 0: 'proof', 1: 'objection', 2: 'moment' }, { 0: 'scale', 1: 'think', 2: 'where' }];
-export const DEMO_SAID = Object.fromEntries([0, 1, 2].map((i) => [FILLS[0][i], { t: DEMO_ASKS[0][i].opts.find((o) => o.k === 'strong').t }]));
+// ---------- what the system builds against each reason (12 products, step = BUILT in preview.js) ----------
+export const NEEDS = [
+  { who: 2, t: '"זה לא בשבילי"', items: [{ step: 4, t: 'נישה מדויקת' }, { step: 7, t: 'מסרים שמוכרים' }, { step: 6, t: 'שם ולוגו' }, { step: 9, t: 'דף נחיתה' }] },
+  { who: 0, t: '"למה לשלם על זה?"', items: [{ step: 3, t: 'סל מוצרים עם מחירים' }, { step: 8, t: 'הצעה מנצחת' }, { step: 5, t: 'תוכנית עסקית' }, { step: 12, t: 'אימון לשיחות מכירה' }] },
+  { who: 1, t: '"לא הכרתי אותך"', items: [{ step: 10, t: 'תוכן לכל החודש' }, { step: 11, t: 'תוכנית לכל שבוע' }, { step: 13, t: 'בוט לווצאפ' }, { step: 14, t: 'ניהול לקוחות' }] },
+];
+
+// ---------- one message to a real customer, today ----------
+// to = the first name typed on the screen. The pitch's own words, ready to send.
+export function messageOf(a, to) {
+  const hi = `היי ${clean(to) || '___'}, מה שלומך? זה ${clean(a.name)}.`;
+  const pain = sayOfPain(a.pain) || `${clean(a.pain)}. זה משהו שחוזר אצל הרבה אנשים.`;
+  if (a.today === 'think') return `${hi}\nחשבתי על השיחה שלנו.\nמה חשוב לך לדעת לפני שמחליטים? אפשר לסגור את זה ב-10 דקות, היום או מחר.`;
+  if (isDemoField(a)) return `${hi}\n${pain} אני עובד בדיוק עם הילדים האלה.\nזה מוכר לך מהבית, או מהורה אחר? אשמח לדבר 10 דקות.`;
+  return `${hi}\n${pain} בזה בדיוק העסק שלי עוזר.\nזה מוכר לך, או למישהו קרוב? אשמח לדבר 10 דקות.`;
+}
+export const MESSAGE_TO = {
+  few: 'לאדם אחד שכבר מכיר אותך.',
+  think: 'למי שאמר לך "אני אחשוב על זה".',
+  start: 'לאדם אחד שכבר מכיר אותך.',
+};
+
+// ---------- the stage ----------
+// Round 1, alone: 3 lines, and nobody adds time. Round 2, together: 4 lines and one question ({ ask }).
+export const SHOW = { 1: ['hi', 'who', 'why'], 2: ['open', 'what', 'why', { ask: 1 }, 'close'] };
+export const reactOf = (round, id, raw) =>
+  round === 1
+    ? { hi: { who: 2, t: 'נעים מאוד.', gain: [2, 2, 4] }, who: { who: 0, t: sharpen('who', raw.who, raw) ? 'רגע. למי בדיוק?' : 'אוקיי. ברור למי.', gain: [2, 2, 2], mood: 'doubt' }, why: { who: 1, t: 'שמענו.', gain: [3, 2, 2] } }[id]
+    : {
+        open: { who: 0, t: 'עכשיו אני מבין על מה משלמים.', gain: [28, 10, 10], time: 10 },
+        what: { who: 2, t: 'את האדם הזה אני מכירה.', gain: [6, 6, 24], time: 10 },
+        why: { who: 0, t: 'ועכשיו גם ברור למה דווקא אצלך.', gain: [10, 6, 6] },
+        close: { who: 2, t: 'וואו. את המשפט הזה אני לוקחת הביתה.', gain: [12, 6, 14], mood: 'wow' },
+      }[id];
+// The minute (Amit 16.12): in round 2 the sharks keep adding time. Nobody is cut off: when it gets low they add
+// more (rescue), once per moment, and after that the clock waits. In round 1 it only waits.
+export const CLOCK = { start: 60, strong: 15, low: 5, rescue: 15 };
+export const METER = { start: 25, out: -8, in: 70, answer: 16 };
+// The question of round 2 comes from the third shark, about the next customer. The answer is the one just prepared.
+export const askOf = (a) => (a.today === 'think' ? 'אני הלקוח, ואני אומר: "אני אחשוב על זה". מה עונים לי?' : 'ומאיפה יגיע הלקוח הבא שלך?');
+// Who is in at the end: the one whose reason was fixed. The third always waits for a real customer.
+export const YES = { 0: 'עכשיו ברור לי למה לשלם. אני בפנים.', 2: 'עכשיו זה בשבילי. אני בפנים.' };
+export const NOT_YET = 'עדיין לא הבנתי אם זה בשבילי.';
+export const conditionOf = (a) => ({ few: 'תביא לקוח אחד חדש, ואני בפנים.', think: 'תסגור לקוח אחד, ואני בפנים.', start: 'תביא לקוח ראשון, ואני בפנים.' })[a.today] || 'תביא לקוח אחד, ואני בפנים.';
+
+// ---------- the objection of the field, and its answer: step 4 drafts (known.js) ----------
+export const objectionOf = (a) =>
+  isDemoField(a)
+    ? { q: 'הוא כבר מתאמן בקבוצה 3 פעמים בשבוע. בשביל מה עוד?', reply: 'בקבוצה המאמן מסתכל על 20 ילדים. אצלי כל האימון עליו.' }
+    : { q: 'יש עוד הרבה שעושים את זה. למה דווקא אצלך?', reply: `כי יש לי משהו שאין להם: ${joinHe(picks('why', a.why).slice(0, 2)) || 'ניסיון שאין לאחרים'}.` };
 
 // The demo's photo (preview.js).
 export const HERO = 'https://images.unsplash.com/photo-1526232761682-d26e03ac148e?w=700&q=70&auto=format&fit=crop';

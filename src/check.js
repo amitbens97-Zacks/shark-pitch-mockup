@@ -4,16 +4,16 @@
 // missing, and every step's finish closes one item on the note. Step 1 "מציאת רעיון" is closed by the
 // field. Steps are shown as short "approve what's in + ask what's missing" screens (their full mockups
 // exist on their own).
-import { html, useEffect, Icon, cx, money, confetti } from './lib.js';
+import { html, useState, useEffect, Icon, cx, money, confetti } from './lib.js';
 import { Button, SharkAvatar, InlineEdit } from './components.js';
-import { CHECKS, CHAPTERS, STEP_MINS, STEP2, PRICE_ASK, STEP5, PITCH_Q, PANEL } from './data.js';
+import { CHECKS, CHAPTERS, STEP_MINS, STEP2, PRICE_ASK, STEP5, PITCH_ROWS, HOW, PANEL, isDemoField, picks } from './data.js';
 import { bizOf, knownIn, FROM_PITCH } from './known.js';
 import { WaCard } from './wa.js';
 import { CheckNote } from './pitch.js';
 
 const STEP_OF = Object.fromEntries(CHAPTERS.flatMap((c) => c.steps.map((s) => [s.n, { ...s, chapter: c }])));
 const checkOf = (n) => CHECKS.find((c) => c.step === n);
-const Q = Object.fromEntries(PITCH_Q.map((q) => [q.id, q]));
+const Q = Object.fromEntries(PITCH_ROWS.map((q) => [q.id, q]));
 
 // "מהפיץ' שלך": where a prefilled answer came from (never ask twice, say where it came from).
 const From = ({ children }) => html`<span class="inline-flex shrink-0 items-center gap-1 rounded-full bg-brand-50 px-2 py-0.5 text-[12px] font-bold text-brand-600 ring-1 ring-brand-200"><${Icon} name="corner-down-left" size=${12} />${children}</span>`;
@@ -28,10 +28,10 @@ function Row({ k, v, from, onSave }) {
 const PitchRow = ({ id, s, set, k }) => html`<${Row} k=${k || Q[id].label} v=${s.a[id]} from=${FROM_PITCH} onSave=${(x) => set({ a: { ...s.a, [id]: x } })} />`;
 
 // A question with chips (one answer), for what the pitch did not ask.
-function Ask({ q, options, value, onPick, fmt = (x) => x, children }) {
+function Ask({ q, options, value, on, onPick, fmt = (x) => x, children }) {
   return html`<div class="rounded-2xl bg-white p-4 ring-1 ring-brand-300">
     <p class="mb-2 text-[18px] font-bold">${q}</p>
-    <div class="flex flex-wrap gap-2">${options.map((o) => html`<button key=${o} type="button" onClick=${() => onPick(o)} class=${cx('h-11 rounded-full px-4 text-[16px] font-bold ring-1 cursor-pointer', value === o ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white ring-line hover:ring-brand-300')}>${fmt(o)}</button>`)}</div>
+    <div class="flex flex-wrap gap-2">${options.map((o) => html`<button key=${o} type="button" onClick=${() => onPick(o)} class=${cx('h-11 rounded-full px-4 text-[16px] font-bold ring-1 cursor-pointer', (on ? on.includes(o) : value === o) ? 'bg-brand-600 text-white ring-brand-600' : 'bg-white ring-line hover:ring-brand-300')}>${fmt(o)}</button>`)}</div>
     ${children}
   </div>`;
 }
@@ -62,13 +62,19 @@ function StepFrame({ n, s: state, sub, children, canFinish = true, reason, onFin
 export function Step2({ onFinish, onHome, s, set }) {
   const b = bizOf(s);
   const guess = 'הכריש הבין מהפיץ\'';
-  return html`<${StepFrame} n=${2} s=${s} sub="מה שסיפרת בפיץ' כבר כאן. לאשר, לתקן במקום, ולהשלים דבר אחד." canFinish=${!!s.hours} reason="נשארה שאלה אחת" onFinish=${onFinish} onHome=${onHome}>
+  // The first time "איך זה עובד" is asked here, it stays open as a question; later it is a row like the rest.
+  const [askHow] = useState(!s.a.how);
+  const how = s.a.how ? picks('how', s.a.how) : [];
+  const flip = (o) => set({ a: { ...s.a, how: (how.includes(o) ? how.filter((x) => x !== o) : [...how, o]).join(', ') } });
+  const left = [!s.a.how, !s.hours].filter(Boolean).length;
+  return html`<${StepFrame} n=${2} s=${s} sub="מה שאמרת בפיץ' כבר כאן. נשאר להשלים שני דברים." canFinish=${!left} reason=${left === 1 ? 'נשארה שאלה אחת' : 'נשארו 2 שאלות'} onFinish=${onFinish} onHome=${onHome}>
     <ul class="rounded-2xl bg-white px-4 py-1 ring-1 ring-line">
-      ${PITCH_Q.filter((q) => q.id !== 'name').map((q) => html`<${PitchRow} key=${q.id} id=${q.id} s=${s} set=${set} />`)}
+      ${PITCH_ROWS.filter((q) => q.id !== 'how' || !askHow).map((q) => html`<${Row} key=${q.id} k=${q.label} v=${s.a[q.id]} onSave=${(x) => set({ a: { ...s.a, [q.id]: x } })} />`)}
       <${Row} k="מי משלם" v=${s.edits.payer || b.payer} from=${guess} onSave=${(x) => set({ edits: { ...s.edits, payer: x } })} />
       ${b.years > 0 && html`<${Row} k="הניסיון" v=${s.edits.years || `${b.years} שנים ומעלה בתחום`} from=${guess} onSave=${(x) => set({ edits: { ...s.edits, years: x } })} />`}
     </ul>
-    <div class="mt-4">
+    <div class="mt-4 space-y-3">
+      ${askHow && html`<${Ask} q=${HOW.q} options=${isDemoField(s.a) ? HOW.options : HOW.general} on=${how} onPick=${flip} />`}
       <${Ask} q=${STEP2.ask.q} options=${STEP2.ask.options.map(Number)} value=${s.hours} onPick=${(v) => set({ hours: v })} fmt=${(o) => `${o} ${STEP2.ask.unit}`} />
     </div>
   <//>`;
@@ -85,10 +91,10 @@ export function Step3({ onFinish, onHome, s, set }) {
   }, []);
   const toggle = (id) => set({ basket: added.includes(id) ? added.filter((x) => x !== id) : [...added, id] });
   const ok = s.price && added.length > 0;
-  return html`<${StepFrame} n=${3} s=${s} sub="המוצרים מהפיץ' כבר כאן. נשאר לקבוע מחיר, ולהחליט מה עוד נכנס." canFinish=${ok} reason=${!s.price ? 'לקבוע מחיר' : 'להוסיף לפחות מוצר אחד לסולם'} onFinish=${onFinish} onHome=${onHome}>
+  return html`<${StepFrame} n=${3} s=${s} sub="המוצר המרכזי כבר כאן. נשאר לקבוע מחיר, ולהחליט מה עוד נכנס." canFinish=${ok} reason=${!s.price ? 'לקבוע מחיר' : 'להוסיף לפחות מוצר אחד לסולם'} onFinish=${onFinish} onHome=${onHome}>
     <div class="grid gap-4 md:grid-cols-[1fr_1fr]">
       <div class="rounded-2xl bg-white p-4 ring-2 ring-brand-600">
-        <div class="mb-1 flex flex-wrap items-center gap-2"><span class="rounded-full bg-brand-600 px-2.5 py-0.5 text-[12px] font-bold text-white">${b.core.kind}</span>${b.core.said && html`<${From}>מהפיץ': "${b.core.said}"<//>`}</div>
+        <div class="mb-1 flex flex-wrap items-center gap-2"><span class="rounded-full bg-brand-600 px-2.5 py-0.5 text-[12px] font-bold text-white">${b.core.kind}</span>${b.core.said && html`<${From}>משלב 2: "${b.core.said}"<//>`}</div>
         <p class="font-display text-[20px] font-black leading-tight"><${InlineEdit} key=${b.core.name} value=${b.core.name} onSave=${(x) => x.trim() && set({ edits: { ...s.edits, core: x.trim() } })} /></p>
         ${b.proof && html`<div class="mt-2.5 rounded-xl bg-canvas px-3 py-2"><p class="mb-0.5 flex flex-wrap items-center gap-2 text-[13px] font-bold text-muted">איך רואים שזה עובד<${From}>${b.proof.from}<//></p><p class="text-[16px] font-semibold leading-snug">${b.proof.t}</p></div>`}
         <p class="mb-2 mt-3 flex flex-wrap items-center gap-2 text-[16px] font-bold">${PRICE_ASK.q}${b.toldPrice && html`<${From}>${FROM_PITCH}<//>`}</p>
@@ -119,7 +125,7 @@ export function Step4({ onFinish, onHome, s, set }) {
   const ok = s.drafts;
   const drafts = client.filter((d) => !d.from);
   const open = drafts.filter((d) => !ok.includes(d.id)).length;
-  return html`<${StepFrame} n=${4} s=${s} sub=${open ? `מה שענית לכרישים כבר כאן. ${drafts.length === 1 ? 'שורה אחת כתבתי כטיוטה, לאשר או לתקן.' : `${drafts.length} שורות כתבתי כטיוטה, לאשר או לתקן.`}` : 'הכול מהתשובות שלך. אפשר לתקן במקום.'} canFinish=${!open} reason=${open === 1 ? 'נשארה טיוטה אחת לאשר' : `נשארו ${open} טיוטות לאשר`} onFinish=${onFinish} onHome=${onHome}>
+  return html`<${StepFrame} n=${4} s=${s} sub=${open ? `מה שתיקנו ביחד כבר כאן. ${drafts.length === 1 ? 'שורה אחת כתבתי כטיוטה, לאשר או לתקן.' : `${drafts.length} שורות כתבתי כטיוטה, לאשר או לתקן.`}` : 'הכול מהתשובות שלך. אפשר לתקן במקום.'} canFinish=${!open} reason=${open === 1 ? 'נשארה טיוטה אחת לאשר' : `נשארו ${open} טיוטות לאשר`} onFinish=${onFinish} onHome=${onHome}>
     <ul class="rounded-2xl bg-white px-4 py-1 ring-1 ring-line">
       <${PitchRow} id="who" k="הלקוח" s=${s} set=${set} />
       <${PitchRow} id="pain" k="הכאב" s=${s} set=${set} />
@@ -205,7 +211,7 @@ export function Home({ s, done, deal, onOpen, onDeal, onStep6, onWa }) {
       <p class="mb-5 text-[17px] text-ink-2">${!nextN ? (paid ? 'הבסיס סגור. הבא בתור: שלב 6, שם ולוגו.' : 'ההצעה של הכריש מחכה לך.') : `${paid ? 'הכול פתוח.' : 'שני הפרקים הראשונים, בחינם.'} כל מה שסיפרת כבר בפנים, נשארו בערך ${mins} דקות.`}</p>
       ${deal === 'later' && html`<div class="rise mb-5 flex flex-wrap items-center gap-3 rounded-2xl bg-white p-4 ring-2 ring-brand-600">
         <img src="assets/shark/shark-happy.svg" alt="" class="h-12 w-12 rounded-full ring-2 ring-brand-300" />
-        <span class="min-w-0 flex-1 basis-[200px]"><b class="block text-[17px]">ההצעה של הכריש עדיין פתוחה</b><span class="text-[14px] text-muted">כל 12 הדברים שהכרישים ביקשו, ב-1 ₪.</span></span>
+        <span class="min-w-0 flex-1 basis-[200px]"><b class="block text-[17px]">ההצעה של הכריש עדיין פתוחה</b><span class="text-[14px] text-muted">כל מה שחסר כדי שיקנו, ב-1 ₪.</span></span>
         <${Button} onClick=${onDeal}>לחזור להצעה<//>
       </div>`}
       <ol class="space-y-3">

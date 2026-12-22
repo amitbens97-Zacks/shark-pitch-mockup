@@ -1,11 +1,21 @@
-// Act 1: signup first (Amit 16.12), with the three sharks beside it → 5 questions (own words for the field; smart
-// suggestions and sharpening for "למי" and "הבעיה", ideas.js), the partner writing the spoken script beside them
-// → prep room → the stage and what the sharks say is needed (stage.js) → the offer (preview.js).
+// Act 1, the screens with no stage: signup, with the four sharks beside it → 4 short questions, no help on purpose →
+// (round 1, stage.js) → the fix: the three reasons, one by one, together → (round 2) → solve.js.
 import { html, useState, useEffect, useRef, Icon, PencilCheck, cx } from './lib.js';
-import { Button, SharkAvatar, Dots, InlineEdit } from './components.js';
-import { PITCH_Q, DEMO_PITCH, BEATS, scriptOf, isDemoField, WRITING, CHECKS } from './data.js';
-import { Teaser } from './arena.js';
-import { ideasFor, sharpen } from './ideas.js';
+import { Button, SharkAvatar, InlineEdit } from './components.js';
+import { PITCH_Q, DEMO_RAW, isDemoField, CHECKS, FIX, reasonsOf, fixOptions, inPitch, firstLines, BEATS } from './data.js';
+import { Teaser, SharkHead } from './arena.js';
+
+// "הצד שלך": the visitor, and the place beside them. Empty until the partner crosses; then he stays on every screen.
+export function Duo({ on = false, mood = 'calm', label = false, small = false, spotRef }) {
+  const box = small ? 'h-9 w-9' : 'h-[58px] w-[58px] md:h-[74px] md:w-[74px]';
+  return html`<span class="flex shrink-0 flex-col items-center gap-1.5">
+    <span class="flex items-center">
+      <span class=${cx('relative z-[1] grid place-items-center rounded-full bg-gold text-[#111a35] ring-[3px] ring-white', box)} aria-hidden="true"><${Icon} name="user-round" size=${small ? 20 : 38} /></span>
+      <span ref=${spotRef} class=${cx('-ms-2.5 block rounded-full', box, !on && 'border-2 border-dashed border-brand-300 bg-brand-50/60')}>${on && html`<img src=${`assets/shark/shark-${mood}.svg`} alt="הכריש השותף" draggable="false" class="h-full w-full rounded-full bg-white ring-[3px] ring-brand-300" />`}</span>
+    </span>
+    ${label && html`<span class=${cx('rounded-full px-2.5 py-0.5 text-[12.5px] font-bold', on ? 'bg-brand-600 text-white' : 'bg-canvas text-muted ring-1 ring-line')}>${on ? 'ביחד' : 'לבד'}</span>`}
+  </span>`;
+}
 
 // The big shark of the entry: the approved surfer, in a soft round frame.
 export function BigShark({ mood = 'calm', size = 230, class: cls = '' }) {
@@ -36,21 +46,18 @@ export function Start({ sub, known, onSub, onDone }) {
   const [way1, setHow] = useState(known ? 'google' : null); // google | mail
   const [name, setName] = useState(known || '');
   const how = sub ? way1 || 'google' : null;
-  const pick = (h) => (setHow(h), setName(known || (h === 'google' ? DEMO_PITCH.name : '')), onSub());
+  const pick = (h) => (setHow(h), setName(known || (h === 'google' ? DEMO_RAW.name : '')), onSub());
   const way = 'flex h-[52px] items-center justify-center gap-2.5 rounded-xl bg-white text-[17px] font-bold ring-[1.5px] ring-line hover:ring-brand-600 cursor-pointer';
   return html`<div class="mx-auto grid min-h-full max-w-[1180px] items-center gap-6 px-4 py-5 md:grid-cols-[0.9fr_1.1fr] md:gap-10 md:px-8">
     <div>
       <p class="fb-eyebrow mb-2 max-md:hidden">FlowBiz · השותף העסקי שלך</p>
-      <h1 class="fb-h1 mb-4 text-[31px] leading-[1.14] md:text-[46px]">3 כרישים מולך. <span class="fb-marker">ואחד בצד שלך.</span></h1>
-      <div class="mb-5 flex items-center gap-3">
-        <${SharkAvatar} size=${76} mood="happy" />
-        <${Says} class="max-w-[34ch]">${how ? 'נעים להכיר! מה השם שלך?' : 'אני השותף שלך. נרשמים, מכינים פיץ\' ביחד, ואני לידך גם כשהם לוחצים.'}<//>
-      </div>
+      <h1 class="fb-h1 mb-3 text-[31px] leading-[1.14] md:text-[46px]">${how ? 'נעים להכיר.' : html`הלקוחות לא אומרים למה הם לא קנו. <span class="fb-marker">הכרישים יגידו.</span>`}</h1>
+      <p class="mb-5 text-[19px] text-ink-2">${how ? 'איך להציג אותך לכרישים?' : 'דקה אחת מולם, במילים שלך.'}</p>
       ${!how
         ? html`<div class="flex max-w-[400px] flex-col gap-2.5">
             <button type="button" class=${way} onClick=${() => pick('google')}><span class="font-display text-[20px] font-black text-[#4285f4]">G</span>להירשם עם Google</button>
             <button type="button" class=${way} onClick=${() => pick('mail')}><${Icon} name="mail" size=${19} class="text-brand-600" />להירשם עם אימייל</button>
-            <span class="mt-1 inline-flex items-center gap-1.5 text-[15px] font-semibold text-muted"><${Icon} name="clock" size=${16} />ההרשמה והפיץ' בחינם, כ-5 דקות</span>
+            <span class="mt-1 inline-flex items-center gap-1.5 text-[15px] font-semibold text-muted"><${Icon} name="clock" size=${16} />בחינם, כ-5 דקות</span>
           </div>`
         : html`<div class="rise max-w-[400px] space-y-3">
             ${how === 'mail' && html`<input type="email" dir="ltr" class=${FIELD} placeholder="name@mail.com" aria-label="אימייל" />`}
@@ -66,152 +73,90 @@ export function Start({ sub, known, onSub, onDone }) {
   </div>`;
 }
 
-// ---------- the script, writing itself while answering ----------
-function ScriptCard({ a, at }) {
-  const s = scriptOf(a);
-  return html`<div class="fb-note relative !p-5" style=${{ '--tilt': '-0.8deg' }}>
-    <p class="mb-3 flex items-center gap-2 font-display text-[16px] font-bold text-brand-900"><${SharkAvatar} size=${28} mood="calm" />הכריש כותב את הפיץ' שלך</p>
-    <ol class="space-y-2">
-      ${BEATS.map((b) => {
-        const ready = b.needs.every((k) => a[k]);
-        const now = b.id !== 'close' && b.needs.includes(at);
-        return html`<li key=${b.id} class="leading-snug">
-          <span class="block text-[12px] font-bold text-muted">${b.label}</span>
-          ${ready ? html`<span key=${s[b.id]} class="slide-in block text-[16.5px] font-semibold">${s[b.id]}</span>` : html`<span class=${cx('mt-0.5 block h-[1em] border-b-2 border-dashed', now ? 'border-brand-600' : 'border-ink/15')}></span>`}
-        </li>`;
-      })}
-    </ol>
-  </div>`;
-}
-
-// A suggestion from the partner: the answer, and why it works.
-const Idea = ({ o, k, onPick }) => html`<button type="button" onClick=${() => onPick(o.t)} class="rise group flex w-full items-start gap-3 rounded-2xl border-[1.5px] border-line bg-white px-4 py-2.5 text-start cursor-pointer hover:border-brand-600 hover:bg-[#f6f9ff]" style=${{ animationDelay: `${120 + k * 90}ms` }}>
-  <span class="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-50 text-brand-600 group-hover:bg-brand-600 group-hover:text-white"><${Icon} name="plus" size=${15} /></span>
-  <span class="min-w-0"><b class="block text-[16.5px] leading-snug">${o.t}</b><span class="text-[14px] leading-snug text-muted">${o.why}</span></span>
-</button>`;
-
-// ---------- the questions ----------
-const ASKS = PITCH_Q.filter((q) => q.id !== 'name'); // the name came from the signup
+// ---------- the 4 questions: one per screen, no suggestions (the sharks react to what was really said) ----------
 // i = the open question, kept by main.js (setI moves to another one), so "חזרה" goes back question by question.
 export function Build({ a, setA, i, setI, onDone, onNoBiz }) {
-  const first = ASKS.findIndex((q) => !a[q.id]);
-  const loaded = useRef(-1);
-  const [text, setText] = useState('');
-  const [pick, setPick] = useState([]);
-  const [sharper, setSharper] = useState(null); // the partner's sharpening of a general answer
-  const [cheer, setCheer] = useState(first === 0 && a.name ? `נעים מאוד, ${a.name}!` : '');
-  const q = ASKS[i];
-  const demo = isDemoField(a);
-  const optsOf = (x, A = a) => (isDemoField(A) ? x.options : x.general) || [];
-  // Opening a question that was already answered starts from that answer.
-  const open = (k, A = a) => {
-    const x = ASKS[k];
-    const had = (A[x.id] || '').split(', ').filter(Boolean);
-    const known = x.multi ? had.filter((v) => optsOf(x, A).some((o) => o.t === v)) : [];
-    setPick(known);
-    setText(x.multi ? had.filter((v) => !known.includes(v)).join(', ') : A[x.id] || '');
-    setSharper(null);
-    loaded.current = k;
-    if (k !== i) setI(k);
-  };
-  // Arrived here from outside ("חזרה", or fixing an answer): start from what was written.
+  const q = PITCH_Q[i];
+  const [text, setText] = useState(a[q.id] || '');
+  const at = useRef(i);
   useEffect(() => {
-    if (loaded.current !== i) (loaded.current >= 0 && setCheer(''), open(i));
+    if (at.current !== i) setText(a[q.id] || '');
+    at.current = i;
   }, [i]);
-  const accept = (v, good) => {
-    const A = { ...a, [q.id]: v };
-    setA(A);
-    setCheer(good);
-    if (i + 1 < ASKS.length) open(i + 1, A);
-    else setTimeout(onDone, 900);
+  const accept = (v) => {
+    setA({ ...a, [q.id]: v });
+    if (i + 1 < PITCH_Q.length) setI(i + 1);
+    else onDone({ ...a, [q.id]: v });
   };
-  // "למי" and "הבעיה": a general answer opens the sharpening once; staying with it is always allowed.
-  const submit = (v) => {
-    const better = q.smart && !sharper && sharpen(q.id, v, a);
-    if (better) return setSharper({ ...better, mine: v });
-    accept(v, q.smart ? 'מדויק. רואים את זה.' : '');
-  };
-  const value = (q.multi ? [...pick, text.trim()] : [text.trim()]).filter(Boolean).join(', ');
-  const ideas = q.smart && !sharper ? ideasFor(q.id, a) : [];
-  const chips = optsOf(q);
-  return html`<div class="mx-auto grid min-h-full max-w-[1140px] items-center gap-6 px-4 py-5 md:grid-cols-[1.08fr_0.92fr] md:gap-10 md:px-8">
-    <div key=${q.id} class="rise min-w-0">
-      <div class="mb-3 flex items-center gap-2">
-        ${ASKS.map((x, k) => html`<button key=${x.id} type="button" disabled=${k !== i && !a[x.id]} onClick=${() => (setCheer(''), open(k))} aria-label=${x.label} class=${cx('h-2 rounded-full transition-all cursor-pointer disabled:cursor-default', k === i ? 'w-10 bg-brand-600' : a[x.id] ? 'w-6 bg-brand-600' : 'w-6 bg-line')}></button>`)}
-        <span class="ms-2 text-[13px] font-bold text-muted">${i + 1} מתוך ${ASKS.length}</span>
+  const last = i === PITCH_Q.length - 1;
+  return html`<div class="mx-auto flex min-h-full max-w-[640px] flex-col justify-center px-5 py-8">
+    <div key=${q.id} class="rise">
+      <div class="mb-5 flex gap-2" role="img" aria-label=${`שאלה ${i + 1} מתוך ${PITCH_Q.length}`}>${PITCH_Q.map((x, k) => html`<span key=${x.id} class=${cx('h-2 flex-1 rounded-full', k <= i ? 'bg-brand-600' : 'bg-line')}></span>`)}</div>
+      <h1 class="fb-h1 mb-5 text-[32px] md:text-[42px]">${q.q}</h1>
+      ${q.pick
+        ? html`<div class="space-y-2.5">${q.pick.map((o) => html`<button key=${o.id} type="button" onClick=${() => accept(o.id)} class=${cx('flex min-h-[60px] w-full items-center gap-3 rounded-2xl border-2 bg-white px-5 text-start text-[19px] font-bold cursor-pointer hover:border-brand-600 hover:bg-[#f6f9ff]', a[q.id] === o.id ? 'border-brand-600' : 'border-line')}>${o.t}<${Icon} name="arrow-left" size=${20} class="ms-auto shrink-0 text-brand-600" /></button>`)}</div>
+            <button type="button" onClick=${onNoBiz} class="mt-5 text-[15px] font-bold text-brand-600 hover:underline cursor-pointer">עוד אין לי עסק</button>`
+        : html`<form class="flex flex-wrap gap-2.5" onSubmit=${(e) => (e.preventDefault(), text.trim() && accept(text.trim()))}>
+            <input autofocus value=${text} onInput=${(e) => setText(e.target.value)} placeholder=${q.place} aria-label=${q.q} class="h-[60px] min-w-0 flex-1 basis-[260px] rounded-2xl border-2 border-line bg-white px-5 text-[20px] focus:border-brand-600 focus:outline-none" />
+            <${Button} type="submit" class="!h-[60px] max-md:w-full" disabled=${!text.trim()}>${last ? 'להיכנס לכרישים' : 'המשך'}<${Icon} name="arrow-left" size=${20} /><//>
+          </form>`}
+      ${!q.pick && (q.id === 'field' || isDemoField(a)) && html`<button type="button" onClick=${() => accept(DEMO_RAW[q.id])} class="mt-4 text-[13px] font-semibold text-faint hover:text-brand-600 cursor-pointer">במוקאפ: התשובה של יואב</button>`}
+    </div>
+  </div>`;
+}
+
+// ---------- the fix: every reason gets one answer, and the pitch changes in front of the eyes ----------
+const LABEL = { who: 'למי', moment: 'מתי', pain: 'הבעיה', where: 'הלקוח הבא', think: 'מה עונים' };
+// i = 0..2 the reasons, 3 = the new pitch. save(kind, text) keeps the answer.
+export function Fix({ raw, a, said, lines, setLines, i, save, onNext }) {
+  const reasons = reasonsOf(raw);
+  const val = (kind) => (kind === 'who' && a.who === raw.who ? '' : inPitch(kind) ? a[kind] : said[kind]?.t) || '';
+  const [text, setText] = useState('');
+  useEffect(() => setText(''), [i]);
+  if (i >= reasons.length) return html`<${NewPitch} raw=${raw} lines=${lines} setLines=${setLines} onNext=${onNext} />`;
+  const r = reasons[i];
+  const f = FIX[r.kind];
+  const had = val(r.kind);
+  const pick = (v) => save(r.kind, v);
+  const opts = fixOptions(r.kind, r.kind === 'pain' ? a : raw);
+  return html`<div class="mx-auto grid min-h-full max-w-[1080px] items-center gap-6 px-4 py-5 md:grid-cols-[1.2fr_0.8fr] md:gap-10 md:px-8">
+    <div key=${i} class="rise min-w-0">
+      <div class="mb-5 flex items-center gap-3">
+        <${SharkHead} id=${['numbers', 'growth', 'clients'][r.who]} mood="doubt" size=${64} />
+        <p class="rounded-2xl rounded-ss-sm bg-[#101b3d] px-4 py-2.5 font-display text-[17px] font-bold leading-snug text-white md:text-[19px]">${r.say}</p>
       </div>
-      <h1 class="fb-h1 mb-3 text-[30px] md:text-[38px]">${q.q}</h1>
-      <${Whisper} mood=${sharper ? 'thinking' : cheer ? 'happy' : 'calm'} class="mb-4">${sharper ? sharper.title : `${cheer ? `${cheer} ` : ''}${q.tip}`}<//>
-      ${!sharper && html`<form class="flex gap-2" onSubmit=${(e) => (e.preventDefault(), value && submit(value))}>
-        <input autofocus value=${text} onInput=${(e) => setText(e.target.value)} placeholder=${q.place || 'במילים שלך'} aria-label=${q.q} class="h-14 min-w-0 flex-1 rounded-2xl border-[1.5px] border-line bg-white px-4 text-[18px] focus:border-brand-600 focus:outline-none" />
-        <${Button} type="submit" class="!h-14" disabled=${!value}>המשך<//>
-      </form>`}
-      ${ideas.length > 0 && html`<p class="mb-2 mt-4 text-[14px] font-bold text-muted">או הצעה של הכריש:</p>
-        <div class="space-y-2">${ideas.map((o, k) => html`<${Idea} key=${o.t} o=${o} k=${k} onPick=${(v) => accept(v, 'בחירה חזקה.')} />`)}</div>`}
-      ${sharper && html`<div>
-        <p class="mb-2 text-[16px] font-bold">${sharper.ask}</p>
-        <div class="space-y-2">${sharper.options.map((o, k) => html`<${Idea} key=${o.t} o=${o} k=${k} onPick=${(v) => accept(v, 'עכשיו זה חד.')} />`)}</div>
-        <div class="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[15px] font-bold">
-          <button type="button" onClick=${() => setSharper(null)} class="inline-flex items-center gap-1.5 text-brand-600 hover:underline cursor-pointer"><${Icon} name="pencil" size=${15} />לדייק במילים שלי</button>
-          <button type="button" onClick=${() => accept(sharper.mine, '')} class="text-muted hover:text-ink cursor-pointer">להישאר עם "${sharper.mine}"</button>
-        </div>
-      </div>`}
-      ${q.multi && chips.length > 0 && html`<p class="mb-2 mt-4 text-[14px] font-bold text-muted">או לבחור, אפשר כמה:</p>
-        <div class="flex flex-wrap gap-2">${chips.map(({ t: o }, k) => {
-          const on = pick.includes(o);
-          return html`<button key=${o} type="button" onClick=${() => setPick((x) => (x.includes(o) ? x.filter((v) => v !== o) : [...x, o]))} class=${cx('rise inline-flex items-center gap-1.5 rounded-full border-[1.5px] px-4 py-2.5 text-start text-[16px] font-bold cursor-pointer', on ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-line bg-white hover:border-brand-300 hover:bg-[#f6f9ff]')} style=${{ animationDelay: `${100 + k * 60}ms` }}><${Icon} name=${on ? 'check' : 'plus'} size=${15} />${o}</button>`;
-        })}</div>`}
-      ${q.starters && !demo && html`<p class="mb-2 mt-4 text-[14px] font-bold text-muted">לא יודעים איך להתחיל?</p>
-        <div class="flex flex-wrap gap-2">${q.starters.map((o) => html`<button key=${o} type="button" onClick=${() => (setText((x) => (x.trim() ? `${x.trim()}, ${o}` : o)), document.querySelector('main input')?.focus())} class="rounded-full border-[1.5px] border-line bg-white px-4 py-2.5 text-[16px] font-bold hover:border-brand-300 cursor-pointer">${o}...</button>`)}</div>`}
-      ${i === 0 && html`<button type="button" onClick=${onNoBiz} class="mt-5 block text-[15px] font-bold text-brand-600 hover:underline cursor-pointer">עוד אין לי עסק</button>`}
-      ${(i === 0 || demo) && !sharper && html`<button type="button" onClick=${() => accept(DEMO_PITCH[q.id], '')} class="mt-4 text-[13px] font-semibold text-faint hover:text-brand-600 cursor-pointer">במוקאפ: התשובה של יואב</button>`}
+      <h1 class="fb-h1 mb-3 text-[30px] md:text-[38px]">${f.q}</h1>
+      <p class="mb-4 flex items-center gap-2.5 text-[17px] font-semibold text-brand-900"><${SharkAvatar} size=${44} mood="happy" />${f.tip}</p>
+      <div class="space-y-2">${opts.map((o) => html`<button key=${o} type="button" onClick=${() => pick(o)} class=${cx('flex min-h-[54px] w-full items-center rounded-2xl border-2 bg-white px-4 py-2.5 text-start text-[17px] font-bold leading-snug cursor-pointer hover:border-brand-600 hover:bg-[#f6f9ff]', had === o ? 'border-brand-600' : 'border-line')}>${o}</button>`)}</div>
+      <form class="mt-2.5 flex gap-2" onSubmit=${(e) => (e.preventDefault(), text.trim() && pick(text.trim()))}>
+        <input value=${text} onInput=${(e) => setText(e.target.value)} placeholder="או במילים שלך" aria-label=${`${f.q} במילים שלך`} class="h-[54px] min-w-0 flex-1 rounded-2xl border-2 border-line bg-white px-4 text-[17px] focus:border-brand-600 focus:outline-none" />
+        ${text.trim() && html`<${Button} type="submit" class="!h-[54px]">המשך<//>`}
+      </form>
+      ${r.kind === 'who' && html`<button type="button" onClick=${() => pick(raw.who)} class="mt-3 text-[15px] font-bold text-muted hover:text-ink cursor-pointer">להישאר עם "${raw.who}"</button>`}
     </div>
-    <${ScriptCard} a=${a} at=${q.id} />
+    <div class="fb-note relative !p-5 max-md:hidden" style=${{ '--tilt': '-0.8deg' }}>
+      <p class="mb-4 flex items-center gap-3 font-display text-[18px] font-bold text-brand-900"><${Duo} on small />הפיץ' שלנו</p>
+      <dl class="space-y-4">${reasons.map((x, k) => {
+        const v = k < i || val(x.kind) ? val(x.kind) || (x.kind === 'who' ? raw.who : '') : '';
+        return html`<div key=${x.kind}><dt class="text-[13px] font-bold text-muted">${LABEL[x.kind]}</dt>
+          <dd class="text-[17px] font-semibold leading-snug">${x.kind === 'who' && (!v || v !== raw.who) && html`<span class=${cx('block', v && 'text-[15px] text-muted line-through')}>${raw.who}</span>`}${v ? html`<span key=${v} class="slide-in block">${v}</span>` : x.kind !== 'who' && html`<span class=${cx('mt-1 block h-[1em] border-b-2 border-dashed', k === i ? 'border-brand-600' : 'border-ink/15')}></span>`}</dd></div>`;
+      })}</dl>
+    </div>
   </div>`;
 }
 
-// ---------- the shark writes: show the work ----------
-export function Think({ lines = WRITING, onDone, title = 'הכריש מסדר את הפיץ\'' }) {
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    const id = setInterval(() => setN((x) => x + 1), 700);
-    return () => clearInterval(id);
-  }, []);
-  useEffect(() => {
-    if (n === lines.length + 1) onDone();
-  }, [n]);
-  return html`<div class="mx-auto flex min-h-full max-w-[560px] flex-col items-center justify-center gap-5 px-5 py-8 text-center">
-    <${BigShark} mood="thinking" size=${170} />
-    <p class="flex items-center gap-2 font-display text-[22px] font-bold">${title}<${Dots} /></p>
-    <ul class="w-full max-w-[340px] space-y-2 text-start">
-      ${lines.map((l, i) => html`<li key=${l} class=${cx('flex items-center gap-2.5 text-[17px] font-semibold', i < n ? 'slide-in' : 'opacity-0')}>
-        <span class="grid h-6 w-6 place-items-center rounded-full bg-white ring-1 ring-brand-200">${i < n - 1 ? html`<${PencilCheck} size=${15} color="#0038b8" />` : html`<span class="pulse-dot h-1.5 w-1.5 rounded-full bg-brand-600"></span>`}</span>
-        <span class="hand !text-[24px] !text-ink-2">${l}</span>
-      </li>`)}
-    </ul>
-  </div>`;
-}
-
-// ---------- the prep room: the 5 lines, each with the partner's reason ----------
-export function Prep({ lines, setLines, onNext, onEdit }) {
-  return html`<div class="mx-auto max-w-[1000px] px-5 py-6 md:px-8">
-    <p class="fb-eyebrow mb-1">חדר ההכנה</p>
-    <h1 class="fb-h1 mb-1 text-[28px] md:text-[36px]">זה <span class="fb-marker">הפיץ' שלך</span>. יש לך דקה.</h1>
-    <p class="mb-4 text-[17px] text-ink-2">השעון ירוץ. כשמשהו ימצא חן בעיניהם, הם יוסיפו לך זמן. נגיעה במשפט משנה אותו.</p>
-    <ol class="space-y-2">
-      ${BEATS.map((b, i) => html`<li key=${b.id} class="rise grid items-center gap-x-5 gap-y-1.5 rounded-2xl bg-white px-4 py-2.5 ring-1 ring-line md:grid-cols-[1fr_270px]" style=${{ animationDelay: `${i * 90}ms` }}>
-        <div class="flex min-w-0 gap-3">
-          <span class="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-600 font-display text-[14px] font-black text-white">${i + 1}</span>
-          <span class="min-w-0 flex-1 text-[18px] font-semibold leading-snug"><${InlineEdit} value=${lines[b.id]} multiline onSave=${(v) => v.trim() && setLines({ ...lines, [b.id]: v.trim() })} /></span>
-        </div>
-        <p class="flex items-center gap-2 text-[14px] leading-snug text-ink-2 max-md:ps-10"><span class="max-md:hidden"><${SharkAvatar} size=${30} /></span><span><b class="text-brand-700">${b.label}.</b> ${b.note}</span></p>
-      </li>`)}
-    </ol>
-    <div class="mt-4 flex flex-wrap items-center gap-4">
-      <${Button} onClick=${onNext}>להיכנס לכרישים<${Icon} name="arrow-left" size=${20} /><//>
-      <${Whisper}>הם יעצרו אותך עם 3 שאלות. לכל אחת יש לי תשובה.<//>
-      <button type="button" onClick=${onEdit} class="ms-auto inline-flex items-center gap-1 text-[14px] font-bold text-muted hover:text-brand-600 cursor-pointer"><${Icon} name="pencil" size=${14} />לתקן תשובה</button>
+// Before and after, side by side. Every line of the new one can still be changed.
+function NewPitch({ raw, lines, setLines, onNext }) {
+  const old = firstLines(raw);
+  return html`<div class="mx-auto flex min-h-full max-w-[980px] flex-col justify-center px-4 py-6 md:px-8">
+    <div class="mb-5 flex items-center gap-4"><${Duo} on mood="happy" /><h1 class="fb-h1 text-[29px] leading-tight md:text-[40px]">אותו עסק. <span class="fb-marker">עכשיו מבינים למה לקנות.</span></h1></div>
+    <div class="grid gap-4 md:grid-cols-[0.72fr_1.28fr]">
+      <section class="rounded-3xl bg-white/60 p-5 ring-1 ring-line"><h2 class="mb-3 text-[15px] font-bold text-muted">לפני</h2><div class="space-y-2.5 text-[16px] leading-snug text-muted"><p>${old.who}</p><p>${old.why}</p></div></section>
+      <section class="rounded-3xl bg-white p-5 ring-2 ring-brand-600"><h2 class="mb-3 text-[15px] font-bold text-brand-600">אחרי</h2>
+        <div class="space-y-3 text-[18px] font-semibold leading-snug">${BEATS.filter((b) => b.id !== 'hi').map((b, k) => html`<div key=${b.id} class="rise" style=${{ animationDelay: `${200 + k * 160}ms` }}><${InlineEdit} value=${lines[b.id]} multiline onSave=${(v) => v.trim() && setLines({ ...lines, [b.id]: v.trim() })} /></div>`)}</div>
+      </section>
     </div>
+    <div class="mt-6 flex flex-wrap items-center gap-4"><${Button} data-go onClick=${onNext} class="max-md:w-full">להיכנס שוב, הפעם ביחד<${Icon} name="arrow-left" size=${20} /><//></div>
   </div>`;
 }
 
@@ -238,7 +183,7 @@ export function NoBiz({ onBack }) {
   return html`<div class="mx-auto flex min-h-full max-w-[720px] flex-col items-center justify-center gap-5 px-5 py-8 text-center">
     <${BigShark} mood="happy" size=${170} />
     <h1 class="fb-h1 text-[30px] md:text-[36px]">אז מתחילים מ<span class="fb-marker">הרעיון</span>.</h1>
-    <${Says} class="max-w-[48ch] text-start">רוב העסקים הטובים התחילו בלי עסק. נמצא את הרעיון ביחד, בכ-10 דקות, ואז נכתוב את הפיץ'.<//>
+    <${Says} class="max-w-[48ch] text-start">רוב העסקים הטובים התחילו בלי עסק. נמצא את הרעיון ביחד, בכ-10 דקות, ואז ניכנס לכרישים.<//>
     <div class="flex flex-wrap justify-center gap-3">
       <${Button} onClick=${() => window.dispatchEvent(new CustomEvent('fb:toast', { detail: 'במערכת: נפתח שלב 1 "מציאת רעיון". בסופו הרעיון עונה על חלק מהשאלות, ומשם הכול אותו דבר.' }))}>למצוא רעיון (שלב 1)<${Icon} name="arrow-left" size=${20} /><//>
       <${Button} variant="secondary" onClick=${onBack}>חזרה<//>

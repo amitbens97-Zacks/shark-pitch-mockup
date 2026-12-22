@@ -90,12 +90,12 @@ const Crm = () => html`<div class="mx-auto grid w-full max-w-[560px] grid-cols-3
 
 // from = what the pitch already gave; deep = what gets developed in the step until it is sharp.
 export const BUILT = [
-  { step: 3, chap: 'שביל הכסף', name: 'סל מוצרים', icon: 'package', from: (a) => a.how, title: 'סל שלם, עם מחיר לכל דבר', deep: ['מחיר לפי השוק והשעות שלך', 'מוצר קל להתחיל ממנו', 'הכנסה שחוזרת כל חודש'], Sim: Basket },
+  { step: 3, chap: 'שביל הכסף', name: 'סל מוצרים', icon: 'package', from: (a) => a.who, title: 'סל שלם, עם מחיר לכל דבר', deep: ['מחיר לפי השוק והשעות שלך', 'מוצר קל להתחיל ממנו', 'הכנסה שחוזרת כל חודש'], Sim: Basket },
   { step: 4, name: 'דיוק הנישה', icon: 'target', from: (a) => a.who, title: 'הלקוח האחד שקונה', deep: ['הרגע שבו הוא מחפש', 'המקום שבו הוא נמצא', 'מה עוצר אותו, ומה עונים'], Sim: Niche },
   { step: 5, name: 'העסק במספרים', icon: 'chart-column', from: '"כמה נשאר בסוף החודש?"', title: 'תוכנית עסקית, לא ניחוש', deep: ['כמה לקוחות צריך ליעד שלך', 'כל ההוצאות בפנים', 'יעד לכל שבוע'], Sim: Numbers },
   { step: 6, chap: 'המותג שלך', name: 'שם ולוגו', icon: 'palette', from: (a) => a.field, title: 'עסק עם שם שזוכרים', deep: ['שם וסלוגן מהסיפור שלך', 'לוגו', 'צבעים שנכנסים לכל מקום'], Sim: Brand },
   { step: 7, name: 'דף המסרים', icon: 'message-circle', from: (a) => a.why, title: 'המילים שמוכרות', deep: ['משפט אחד שמסביר הכול', 'תשובה לכל התנגדות', 'נכנס לכל דף, פוסט ושיחה'], Sim: Messages },
-  { step: 8, name: 'הצעה מנצחת', icon: 'gift', from: (a) => a.how, title: 'הצעה שקשה להגיד לה לא', deep: ['כל רכיב עם הערך שלו', 'בונוסים שעונים על התנגדות', 'אחריות שמורידה את הפחד'], Sim: Offer },
+  { step: 8, name: 'הצעה מנצחת', icon: 'gift', from: (a) => a.pain, title: 'הצעה שקשה להגיד לה לא', deep: ['כל רכיב עם הערך שלו', 'בונוסים שעונים על התנגדות', 'אחריות שמורידה את הפחד'], Sim: Offer },
   { step: 9, name: 'דף נחיתה', icon: 'smartphone', from: 'הפתיחה של הפיץ\'', title: 'דף שעובד בשבילך גם בלילה', deep: ['הטקסט כבר כתוב', 'הצבעים והלוגו שלך', 'כל פנייה נכנסת לרשימה'], Sim: Page },
   { step: 10, chap: 'מביאים לקוחות', name: 'מכונת תוכן', icon: 'calendar-days', from: (a) => a.pain, title: 'חודש של תוכן, מוכן', deep: ['פוסטים שמדברים ללקוח שלך', 'לוח לכל החודש', 'מותאם לכל רשת'], Sim: Content },
   { step: 11, name: 'לקוחות משלמים', icon: 'footprints', from: 'השעות שיש לך בשבוע', title: 'מה עושים ביום ראשון בבוקר', deep: ['משימות לפי השעות שלך', 'יעד פניות, שיחות וסגירות', 'השבוע הבא לומד מהשבוע הזה'], Sim: Week },
@@ -108,7 +108,7 @@ function PriceCard({ name, onPay, onLater }) {
   return html`<aside class="rise relative rounded-3xl bg-white p-5 shadow-[0_20px_44px_-24px_rgba(45,62,102,.55)] ring-2 ring-brand-600">
     <p class="fb-eyebrow mb-1">ההצעה שלי ל${name || 'עסק שלך'}</p>
     <p class="flex items-baseline gap-2"><b class="font-display text-[62px] font-black leading-none text-brand-600">1 ₪</b><span class="text-[17px] font-bold leading-tight">לכל החודש<br />הראשון</span></p>
-    <ul class="my-4 space-y-2 text-[16px] font-semibold">${['כל 12 הדברים, עד הסוף', 'אני לידך בכל שלב', 'ביטול בקליק, בכל רגע'].map((x) => html`<li key=${x} class="flex items-center gap-2"><${Icon} name="check" size=${18} class="shrink-0 text-brand-600" />${x}</li>`)}</ul>
+    <ul class="my-4 space-y-2 text-[16px] font-semibold">${['כל 12 הדברים, עד הסוף', 'אני בצד שלך, בכל שלב', 'ביטול בקליק, בכל רגע'].map((x) => html`<li key=${x} class="flex items-center gap-2"><${Icon} name="check" size=${18} class="shrink-0 text-brand-600" />${x}</li>`)}</ul>
     <button type="button" onClick=${onPay} class="fb-btn fb-btn-primary fb-btn-pencil inline-flex w-full items-center justify-center gap-2 !px-4 cursor-pointer"><${Icon} name="handshake" size=${22} />להתחיל ב-1 ₪</button>
     <ol class="mt-4 space-y-1 rounded-xl bg-canvas px-3 py-2.5 text-[14px]">
       ${[['היום', '1 ₪'], [REMINDER, 'תזכורת ממני'], [FIRST_CHARGE, `${PRICE.month} ₪ לחודש`]].map(([d, x]) => html`<li key=${d} class="flex justify-between"><b>${d}</b><span>${x}</span></li>`)}
@@ -141,8 +141,8 @@ export function BigOffer({ a, seen, onSeen, onPay, onLater }) {
     <div class="mb-4 flex items-center gap-4">
       <${SharkAvatar} size=${84} mood="happy" />
       <div class="min-w-0">
-        <h1 key=${whole} class=${cx('fb-h1 text-[27px] leading-tight md:text-[38px]', whole && 'pop-in')}>${whole ? 'הכול ביחד,' : 'כל מה שהם ביקשו,'} <span class="fb-marker">ב-1 ₪</span></h1>
-        <p class="mt-1 text-[16px] text-ink-2 md:text-[17px]">${whole ? 'כל ה-12 על מסך אחד. נגיעה פותחת כל אחד מהם.' : 'אני בונה איתך את כל ה-12, מהפיץ\' שכבר יש לנו.'}${!isDemoField(a) && ' ההדמיות כאן הן של יואב, מאמן כדורגל.'}</p>
+        <h1 key=${whole} class=${cx('fb-h1 text-[27px] leading-tight md:text-[38px]', whole && 'pop-in')}>${whole ? 'הכול ביחד,' : 'כל מה שחסר כדי שיקנו,'} <span class="fb-marker">ב-1 ₪</span></h1>
+        <p class="mt-1 text-[16px] text-ink-2 md:text-[17px]">${whole ? 'כל ה-12 על מסך אחד. נגיעה פותחת כל אחד מהם.' : 'אני בונה איתך את כל ה-12, מהפיץ\' שלנו.'}${!isDemoField(a) && ' ההדמיות כאן הן של יואב, מאמן כדורגל.'}</p>
       </div>
       ${whole && html`<button type="button" onClick=${again} class="ms-auto inline-flex shrink-0 items-center gap-1.5 text-[15px] font-bold text-brand-600 hover:underline cursor-pointer max-md:hidden"><${Icon} name="rotate-ccw" size=${16} />לראות שוב אחד אחד</button>`}
     </div>

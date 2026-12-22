@@ -8,7 +8,8 @@
 import { html, useState, useEffect, useMemo, Icon, cx, money, confetti } from './lib.js';
 import { Button, SharkAvatar } from './components.js';
 import { WEEK, MONTH_TASKS, HOURS, TODAY, PRICE, REMINDER, FIRST_CHARGE } from './data.js';
-import { BigShark, Says, CheckNote } from './pitch.js';
+import { BigShark, Says, Duo } from './pitch.js';
+import { EmptyChair } from './arena.js';
 import { bizOf } from './known.js';
 
 const dm = (d) => `${d.getDate()}.${d.getMonth() + 1}`;
@@ -46,7 +47,7 @@ export function Plan({ s, onNext }) {
       </section>
     </div>
     <div class="mt-6 flex flex-wrap items-end gap-4">
-      <${Says} class="max-w-[46ch]">עכשיו יש לך תשובות ל-3 השאלות של הכרישים. בוא נראה מתי זה קורה.<//>
+      <${Says} class="max-w-[46ch]">עכשיו יש לך תוכנית. בוא נראה מתי זה קורה.<//>
       <${Button} onClick=${onNext}>בוא נבנה תוכנית לחודש הקרוב<${Icon} name="arrow-left" size=${20} /><//>
     </div>
   </div>`;
@@ -204,10 +205,10 @@ export function Welcome({ s, hours, done, onNext, onHome }) {
   const { weeks } = useMemo(() => packMonth(hours, bizOf(s).tasks), [hours]);
   useEffect(() => confetti('chapter'), []);
   return html`<div class="mx-auto flex min-h-full max-w-[720px] flex-col items-center justify-center gap-4 px-5 py-8 text-center">
-    <${SharkAvatar} size=${84} mood="happy" />
+    <div class="flex items-end gap-6"><span class="block w-[92px] opacity-70"><${EmptyChair} /></span><${Duo} on mood="happy" /></div>
     <h1 class="fb-h1 text-[34px] md:text-[42px]">שותפים, <span class="fb-marker">${bizOf(s).name}</span>.</h1>
-    <p class="text-[18px] text-ink-2">${base ? 'הפיץ\' כבר מילא חלק מהשלבים הראשונים. נשאר להשלים.' : `מתחילים בשבוע 1: ${weeks[0].tasks.map((t) => t.t).join(', ')}.`}</p>
-    ${base && html`<${CheckNote} done=${done} title="מה סוגרים קודם" class="w-full max-w-[330px] text-start" />`}
+    <p class="-mt-1 text-[19px] font-bold">הכיסא שלי אצל הכרישים נשאר ריק. אני כאן.</p>
+    <p class="text-[18px] text-ink-2">${base ? 'השלבים הראשונים כבר מלאים בחצי, מהפיץ\' שלנו.' : `מתחילים בשבוע 1: ${weeks[0].tasks.map((t) => t.t).join(', ')}.`}</p>
     <div class="flex flex-wrap justify-center gap-3">
       <${Button} onClick=${onNext}>${base ? 'לשלב 2: אני והעסק' : 'לשלב 6: שם ולוגו'}<${Icon} name="arrow-left" size=${20} /><//>
       <${Button} variant="secondary" onClick=${onHome}>לדף הבית<//>

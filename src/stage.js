@@ -1,207 +1,57 @@
-// The stage (act 1): the visitor presents 6 lines to three hard sharks. Each line lights up at speaking
-// pace (a teleprompter, nothing is recorded) and moves the interest meters. Three times a shark stops
-// the pitch with a question. A general answer gets pushed back, and the partner steps in with the same
-// direction, sharper: that is the comeback. At the end each shark decides, one by one.
-// The partner is on screen in every single moment, with something useful to say.
+// The two rounds in front of the sharks (Amit 22.12).
+//   Alone: 3 lines in the visitor's own words. Nobody is in; each shark says why a customer would not buy. Then the
+//     fourth one gets up from their table, surfs over to the visitor's side, and stays there for good.
+//   Together: the fixed pitch, a minute that grows, one question about the next customer, and the decisions.
+// Lines light up at speaking pace (a teleprompter, nothing is recorded). Enter or space = the main button.
 import { html, useState, useEffect, useRef, Icon, cx, confetti } from './lib.js';
-import { Button, SharkAvatar } from './components.js';
-import { BEATS, SHOW, REACT, METER, CLOCK, PANEL, NEEDS, FILLS, asksOf } from './data.js';
-import { Arena } from './arena.js';
-import { Says } from './pitch.js';
-import { shareCard, shareText } from './sharecard.js';
-import { WaCard } from './wa.js';
+import { Button } from './components.js';
+import { BEATS, SHOW, METER, CLOCK, YES, NOT_YET, reactOf, reasonsOf, firstLines, askOf, conditionOf } from './data.js';
+import { Arena, PARTNER_SEAT } from './arena.js';
+import { Duo } from './pitch.js';
 import { play, soundOn, setSound } from './sound.js';
 
 const WORD_MS = 330;
-const ORDER = [2, 1, 0]; // who decides first; the suspicious one is last
-const beatOf = (id) => BEATS.find((b) => b.id === id);
+const ORDER = [2, 0, 1]; // who decides first; the one who waits for a real customer is last
 const clamp = (n) => Math.max(0, Math.min(100, n));
 const mmss = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-const moodOf = (i, m) => (m >= METER.in ? 'smile' : m >= 52 ? 'listen' : ['doubt', 'stern', 'listen'][i]);
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function SoundButton() {
   const [on, setOn] = useState(soundOn);
   return html`<button type="button" onClick=${() => (setSound(!on), setOn(!on))} aria-pressed=${on} aria-label=${on ? 'להשתיק' : 'להפעיל צליל'} title=${on ? 'להשתיק' : 'להפעיל צליל'} class="grid h-8 w-8 place-items-center rounded-full bg-white text-ink ring-1 ring-line hover:text-brand-600 cursor-pointer"><${Icon} name=${on ? 'volume-2' : 'volume-x'} size=${18} /></button>`;
 }
 
-// The clock on the edge of the panel: big, and it says when somebody added time.
-function Clock({ left, plus, hurry, waits }) {
+// The clock on the edge of the panel. Added time is shown on the shark who gave it.
+function Clock({ left, hurry, waits }) {
   return html`<div class="absolute inset-x-0 -top-[23px] z-20 mx-auto w-fit"><div role="timer" aria-label=${`נשארו ${left} שניות`} class=${cx('flex items-center gap-2 rounded-full bg-[#111a35] py-1 pe-4 ps-3 text-white ring-[3px]', hurry ? 'clock-hurry ring-error' : 'ring-gold')}>
     <${Icon} name="clock" size=${20} class=${hurry ? 'text-white' : 'text-gold'} />
     <b dir="ltr" class="min-w-[3ch] text-center font-display text-[25px] font-black leading-[1.25] tabular-nums">${mmss(left)}</b>
     ${waits && html`<span class="text-[13px] font-bold">השעון מחכה לך</span>`}
-    ${plus && html`<span key=${plus.k} dir="ltr" class="time-up absolute -end-[58px] top-1.5 rounded-full bg-gold px-2.5 py-0.5 font-display text-[18px] font-black text-[#111a35]">+${plus.n}</span>`}
   </div></div>`;
 }
 
-// past = a finished round: coming back to this screen shows how it ended. hold = the "?" is open, the clock waits.
-export function Stage({ a, lines, round = 0, past = null, hold = false, onAgain, onDone }) {
-  const asks = useRef(asksOf(a, round)).current;
-  const said = useRef({}); // the answers worth keeping: they fill the free chapters (known.js)
-  const [doors, setDoors] = useState(!past);
-  const [at, setAt] = useState(past ? SHOW.length : 0); // index in SHOW; SHOW.length = the decisions
+const Words = ({ words, n }) => html`<p class="min-w-0 flex-1 basis-[260px] font-display text-[21px] font-bold leading-snug md:text-[25px]">${words.map((w, k) => html`<span key=${k} class=${cx('transition-colors duration-200', k < n ? 'text-ink' : 'text-[#8f96a3]')}>${w} </span>`)}</p>`;
+const Foot = ({ hint }) => html`<div class="mt-2 flex h-8 items-center justify-center gap-2.5 text-[13.5px] font-semibold text-muted"><${SoundButton} />${hint && html`<span>אומרים בקול, בקצב של המילים. לא מקליטים.</span>`}</div>`;
+const PANEL_BOX = 'relative z-10 mx-auto w-full max-w-[820px] rounded-3xl bg-white p-3.5 shadow-[0_18px_40px_-22px_rgba(45,62,102,.6)] ring-2 ring-brand-600 md:p-4';
+
+// What both rounds share: the lines, the words, timers that die with the screen, and the keyboard.
+function useShow(show, lines, over) {
+  const [at, setAt] = useState(over ? show.length : 0); // index in show; show.length = after the last one
   const [n, setN] = useState(0); // words already spoken
   const [run, setRun] = useState(false);
-  const [meters, setMeters] = useState(past ? past.meters : [METER.start, METER.start, METER.start]);
-  const [gain, setGain] = useState(null);
-  const [speak, setSpeak] = useState(null);
-  const [ph, setPh] = useState('line'); // line | choose | push | won | stay
-  const [pick, setPick] = useState(null);
-  const [tip, setTip] = useState(false); // the partner marked the strongest answer
-  const [own, setOwn] = useState(null); // a text = answering in own words
-  const [saves, setSaves] = useState(0);
-  const [marks, setMarks] = useState(past ? past.ins.map((x) => (x ? 'in' : 'almost')) : []);
-  const [spot, setSpot] = useState(null);
-  const [decided, setDecided] = useState(!!past);
-  const [wow, setWow] = useState(null);
-  const [left, setLeft] = useState(CLOCK.start); // seconds on the clock
-  const [extra, setExtra] = useState(past?.extra || 0); // seconds the sharks added
-  const [plus, setPlus] = useState(null);
-  const [started, setStarted] = useState(false);
-  const [waits, setWaits] = useState(false); // low, already got more here: the clock waits
-  const rescued = useRef(-1);
-
-  const item = SHOW[at];
+  const item = show[at];
   const isLine = typeof item === 'string';
   const words = isLine ? lines[item].split(/\s+/) : [];
   const spoken = isLine && n >= words.length;
-  const q = item && !isLine ? asks[item.ask] : null;
-  const who = q ? item.ask : null;
-  const end = at >= SHOW.length;
-  const lineNo = SHOW.slice(0, at + 1).filter((x) => typeof x === 'string').length;
-
-  const add = (arr, main) => {
-    setMeters((m) => m.map((x, i) => clamp(x + arr[i])));
-    setGain({ who: main, n: arr[main], k: Date.now() });
-  };
-  const addTo = (i, v) => add([0, 1, 2].map((k) => (k === i ? v : 0)), i);
-
-  const give = (w, sec) => {
-    setLeft((x) => x + sec);
-    setExtra((x) => x + sec);
-    setPlus({ who: w, n: sec, k: Date.now() });
-    play('time');
-  };
-  const ticking = started && !end && !waits && !hold && !(item === 'close' && spoken);
-  useEffect(() => {
-    if (!ticking) return;
-    const id = setInterval(() => document.hidden || setLeft((x) => Math.max(0, x - 1)), 1000);
-    return () => clearInterval(id);
-  }, [ticking]);
-  useEffect(() => {
-    if (!ticking || left > 10) return;
-    if (left > CLOCK.low) return play('tick');
-    if (rescued.current === at) return setWaits(true);
-    rescued.current = at;
-    // During a question the question itself stays in the bubble.
-    const w = q ? who : 1;
-    if (!q) setSpeak({ who: w, t: `לא עוצרים באמצע. קיבלת עוד ${CLOCK.rescue} שניות.` });
-    give(w, CLOCK.rescue);
-  }, [left, ticking]);
-
-  useEffect(() => {
-    if (past) return;
-    play('door');
-    const a1 = setTimeout(() => setSpeak({ who: 1, t: 'הדלת נפתחה. יש לך דקה.' }), 900);
-    const a2 = setTimeout(() => setDoors(false), 1900);
-    return () => (clearTimeout(a1), clearTimeout(a2));
-  }, []);
   useEffect(() => {
     if (!run) return;
     if (spoken) return setRun(false);
     const id = setTimeout(() => setN((x) => x + 1), WORD_MS);
     return () => clearTimeout(id);
   }, [run, n]);
-  // A line is done: the panel reacts. If a question comes next, the shark cuts in by himself.
-  useEffect(() => {
-    if (!spoken) return;
-    const r = REACT[item];
-    setSpeak({ who: r.who, t: r.time ? `${r.t} קיבלת עוד ${r.time} שניות.` : r.t });
-    if (r.time) give(r.who, r.time);
-    setWow(r.mood ? { who: r.who, mood: r.mood } : null);
-    add(r.gain, r.who);
-    play('nod');
-    if (typeof SHOW[at + 1] !== 'object') return;
-    const id = setTimeout(() => next(), 2300);
-    return () => clearTimeout(id);
-  }, [spoken]);
-
-  const next = () => {
-    const x = SHOW[at + 1];
-    setWaits(false);
-    if (q && pick && (pick.k === 'strong' || pick.own)) said.current[FILLS[round % 2][who]] = { t: pick.t };
-    setAt(at + 1);
-    setN(0);
-    setWow(null);
-    setPick(null);
-    setTip(false);
-    setOwn(null);
-    if (x === undefined) return decide();
-    if (typeof x === 'string') {
-      setPh('line');
-      setSpeak(null);
-      setRun(true);
-    } else {
-      setPh('choose');
-      setSpeak({ who: x.ask, t: asks[x.ask].q });
-      play('ask');
-    }
-  };
-  const answer = (o) => {
-    setPick(o);
-    const good = o.k === 'strong';
-    setSpeak({ who, t: good ? `${o.re} קיבלת עוד ${CLOCK.strong} שניות.` : o.re });
-    setWaits(false);
-    if (good) give(who, CLOCK.strong);
-    addTo(who, METER[o.k]);
-    play(o.k === 'strong' ? 'up' : 'down');
-    setPh(o.k === 'strong' ? 'won' : 'push');
-  };
-  const strong = q?.opts.find((o) => o.k === 'strong');
-  const sendOwn = () => {
-    const w = own.trim().split(/\s+/).length;
-    const good = w >= 10 || (w >= 6 && /\d/.test(own));
-    answer({ own: true, k: good ? 'strong' : 'ok', t: own.trim(), re: good ? strong.re : 'אפשר יותר מדויק?' });
-  };
-  const save = () => {
-    setSaves(saves + 1);
-    addTo(who, METER.saved[pick.k]);
-    setSpeak({ who, t: `עכשיו הבנתי. קיבלת עוד ${CLOCK.saved} שניות.` });
-    setWaits(false);
-    give(who, CLOCK.saved);
-    play('up');
-    setPick({ ...strong, saved: true });
-    setPh('won');
-  };
-  // The decisions, one at a time: the light stays on one shark, a drum roll, then the answer.
   const timers = useRef([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
-  const decide = () => {
-    const wait = (ms, f) => timers.current.push(setTimeout(f, ms));
-    const m = meters;
-    ORDER.forEach((i, k) => {
-      wait(k * 3300, () => (setSpot(i), setSpeak(null), play('drum')));
-      wait(k * 3300 + 1500, () => {
-        const ok = m[i] >= METER.in;
-        setMarks((x) => Object.assign([...x], { [i]: ok ? 'in' : 'almost' }));
-        setSpeak({ who: i, t: ok ? PANEL[i].yes : PANEL[i].no });
-        play(ok ? 'yes' : 'down');
-      });
-    });
-    wait(3 * 3300 + 400, () => {
-      setSpot(null);
-      setDecided(true);
-      if (m.some((x) => x >= METER.in)) confetti('chapter');
-    });
-  };
-  const ins = meters.map((m) => m >= METER.in);
-
-  const press = () => {
-    if (run) return setN(words.length);
-    if (!spoken) return (setStarted(true), setRun(true));
-    next();
-  };
-  // Enter or space = the main button, so it can be presented without the mouse.
+  const later = (ms, f) => timers.current.push(setTimeout(f, ms));
   useEffect(() => {
     const k = (e) => {
       if ((e.key !== 'Enter' && e.key !== ' ') || ['INPUT', 'TEXTAREA', 'BUTTON'].includes(document.activeElement?.tagName)) return;
@@ -211,161 +61,264 @@ export function Stage({ a, lines, round = 0, past = null, hold = false, onAgain,
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, []);
+  const move = (k) => (setAt(k), setN(0), setRun(typeof show[k] === 'string'));
+  return { at, item, isLine, words, n, run, spoken, later, move, start: () => setRun(true), finish: () => setN(words.length) };
+}
 
-  const moods = [0, 1, 2].map((i) => {
-    if (end) return marks[i] === 'in' ? 'smile' : marks[i] ? 'listen' : spot === i ? 'stern' : 'listen';
-    if (wow?.who === i) return wow.mood;
-    if (who === i) return ph === 'won' ? 'smile' : ph === 'push' ? 'doubt' : 'stern';
-    return moodOf(i, meters[i]);
-  });
-  const cutIn = spoken && typeof SHOW[at + 1] === 'object';
-  const partner = end
-    ? decided ? (ins.every(Boolean) ? 'שלושתם! עשינו את זה ביחד.' : 'הם ממש קרובים. סיבוב נוסף, ושלושתם בפנים.') : 'לנשום. עשינו את שלנו. אני כאן.'
-    : q
-      ? ph === 'choose' ? (tip ? 'התשובה המסומנת. היא נותנת להם משהו שאפשר לראות.' : `אני איתך. ${q.hint}`)
-        : ph === 'push' ? `רגע, אני נכנס. ${q.boost}`
-          : ph === 'stay' ? 'בסדר גמור. ממשיכים, ואני לידך.'
-            : pick?.saved ? 'איזה קאמבק! ממשיכים.' : 'בול. הם איתנו. ממשיכים.'
-      : run || !spoken ? beatOf(item).whisper : cutIn ? 'רגע, הם רוצים לשאול. אני איתך.' : `יופי. ${beatOf(SHOW[at + 1])?.whisper || 'זהו. עכשיו ההחלטה שלהם.'}`;
-  const face = ph === 'push' && q ? 'alert' : ph === 'won' || decided || (spoken && !cutIn) ? 'happy' : 'calm';
+// ---------- round 1: alone ----------
+// over = coming back to a finished round: the partner is already here. onMet = he crossed.
+export function Alone({ raw, over = false, hold = false, onMet, onAgain, onDone }) {
+  const lines = useRef(firstLines(raw)).current;
+  const reasons = useRef(reasonsOf(raw)).current;
+  const show = SHOW[1];
+  const s = useShow(show, lines, over);
+  const [doors, setDoors] = useState(!over);
+  const [speak, setSpeak] = useState(null);
+  const [mood, setMood] = useState(null);
+  const [ph, setPh] = useState(over ? 'here' : 'line'); // line | why | up | cross | here
+  const [spot, setSpot] = useState(null);
+  const [told, setTold] = useState(over ? 3 : 0); // reasons already said
+  const [left, setLeft] = useState(CLOCK.start);
+  const [started, setStarted] = useState(false);
+  const seat = useRef();
+  const place = useRef();
+  const fly = useRef();
 
+  useEffect(() => {
+    if (over) return;
+    play('door');
+    s.later(900, () => setSpeak({ who: 1, t: 'יש לך דקה. מתחילים.' }));
+    s.later(1900, () => setDoors(false));
+  }, []);
+  const ticking = started && ph === 'line' && !hold && left > 0;
+  useEffect(() => {
+    if (!ticking) return;
+    const id = setInterval(() => document.hidden || setLeft((x) => Math.max(0, x - 1)), 1000);
+    return () => clearInterval(id);
+  }, [ticking]);
+  // A line is done: one of them reacts. After the last one they say what a customer would think.
+  useEffect(() => {
+    if (!s.spoken) return;
+    const r = reactOf(1, s.item, raw);
+    setSpeak({ who: r.who, t: r.t });
+    setMood(r.mood ? { who: r.who, mood: r.mood } : null);
+    play('nod');
+    if (s.at === show.length - 1) s.later(1900, why);
+  }, [s.spoken]);
+
+  const why = () => {
+    setPh('why');
+    s.move(show.length);
+    reasons.forEach((r, k) => {
+      s.later(k * 3700, () => (setSpot(r.who), setSpeak(null)));
+      s.later(k * 3700 + 500, () => (setSpeak({ who: r.who, t: r.say }), setTold(k + 1), play('down')));
+    });
+    s.later(3 * 3700 + 200, up);
+  };
+  const up = () => {
+    setPh('up');
+    setSpot(PARTNER_SEAT);
+    setSpeak({ who: PARTNER_SEAT, t: 'רגע. אני איתו.' });
+    play('ask');
+    s.later(2100, () => (calm() ? here() : (setPh('cross'), setSpot(null), setSpeak(null))));
+  };
+  const here = () => {
+    setPh('here');
+    setSpot(null);
+    setSpeak(null);
+    onMet();
+    play('yes');
+  };
+  // From his chair to the visitor's side: he gets on the pencil and surfs over.
+  useEffect(() => {
+    if (ph !== 'cross') return;
+    const a = seat.current.getBoundingClientRect();
+    const b = place.current.getBoundingClientRect();
+    const el = fly.current;
+    const big = Math.max(1.4, (a.width * 0.95) / b.width);
+    const dx = a.left + a.width / 2 - (b.left + b.width / 2);
+    const dy = a.top + a.height * 0.42 - (b.top + b.height / 2);
+    Object.assign(el.style, { left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px` });
+    play('up');
+    el.animate(
+      [
+        { transform: `translate(${dx}px, ${dy}px) scale(${big * 0.8})`, opacity: 0 },
+        { transform: `translate(${dx}px, ${dy - 14}px) scale(${big})`, opacity: 1, offset: 0.22 },
+        { transform: `translate(${dx * 0.55 - 40}px, ${dy * 0.62}px) scale(${big * 0.86}) rotate(-9deg)`, opacity: 1, offset: 0.6 },
+        { transform: 'none', opacity: 1 },
+      ],
+      { duration: 1700, easing: 'cubic-bezier(.45, .05, .35, 1)', fill: 'both' },
+    );
+    s.later(1720, here);
+  }, [ph]);
+
+  const crossed = ph === 'cross' || ph === 'here';
+  const moods = [0, 1, 2].map((i) => (crossed ? 'wow' : mood?.who === i ? mood.mood : spot === i ? 'stern' : ph === 'why' ? 'doubt' : ['doubt', 'stern', 'listen'][i]));
+  const press = () => {
+    if (s.run) return s.finish();
+    if (!s.spoken) return (setStarted(true), setSpeak(null), s.start());
+    setSpeak(null);
+    s.move(s.at + 1);
+  };
+  const last = s.at === show.length - 1;
   return html`<div class="mx-auto flex min-h-full max-w-[900px] flex-col justify-center px-3 py-3 md:px-8">
-    <div class="relative mx-auto w-full max-w-[740px]">
-      <${Arena} moods=${moods} meters=${meters} speak=${speak} lean=${q && ph !== 'won' && ph !== 'stay' ? who : null} spot=${end && !decided ? spot : null} marks=${marks} doors=${doors} gain=${gain} time=${plus} />
+    <div class="mx-auto w-full max-w-[740px]">
+      <${Arena} moods=${moods} speak=${speak} spot=${spot} marks=${ph === 'line' ? [] : [0, 1, 2].map((i) => (reasons.slice(0, told).some((r) => r.who === i) ? 'no' : null))} doors=${doors} seat=${crossed ? 'empty' : ph === 'up' ? 'up' : 'on'} seatMood=${ph === 'why' ? 'doubt' : 'listen'} seatRef=${seat} />
     </div>
-    <section class=${cx('relative z-10 mx-auto w-full max-w-[820px] rounded-3xl bg-white p-3.5 shadow-[0_18px_40px_-22px_rgba(45,62,102,.6)] ring-2 ring-brand-600 md:p-4', end ? 'mt-2.5' : 'mt-4 !pt-7')}>
-      ${!end && html`<${Clock} left=${left} plus=${plus} hurry=${started && left <= 10} waits=${waits} />`}
-      <div class="mb-3 flex items-center gap-3">
-        <span class="relative shrink-0"><span key=${face} class="pop-in block"><${SharkAvatar} size=${56} mood=${face} /></span><span class="absolute -bottom-1.5 start-1/2 translate-x-1/2 whitespace-nowrap rounded-full bg-ink px-2 py-0.5 text-[10.5px] font-bold text-white">השותף שלך</span></span>
-        <p key=${partner} role="status" class="slide-in min-w-0 rounded-2xl rounded-ss-sm bg-brand-50 px-3.5 py-2 text-[16px] font-semibold leading-snug text-brand-900 ring-1 ring-brand-200 md:text-[17px]">${partner}</p>
-        ${!end && html`<span class="ms-auto flex shrink-0 items-center gap-1 max-md:hidden" aria-label=${`משפט ${lineNo} מתוך ${BEATS.length}`}>${SHOW.map((x, k) => html`<span key=${k} class=${cx('rounded-full', typeof x === 'string' ? 'h-2 w-5' : 'h-3 w-3', k < at || (k === at && (spoken || ph === 'won')) ? (typeof x === 'string' ? 'bg-brand-600' : 'bg-gold') : k === at ? 'bg-brand-300' : 'bg-line')}></span>`)}</span>`}
+    <section class=${cx(PANEL_BOX, ph === 'line' ? 'mt-4 !pt-7' : 'mt-2.5')}>
+      ${ph === 'line' && html`<${Clock} left=${left} hurry=${started && left <= 10} waits=${!left} />`}
+      <div class="flex min-h-[104px] items-center gap-3.5 md:gap-5">
+        <${Duo} on=${ph === 'here'} spotRef=${place} label mood="happy" />
+        ${ph === 'line'
+          ? html`<div class="flex min-w-0 flex-1 flex-wrap items-center gap-3"><${Words} words=${s.words} n=${s.n} />${!doors && !(s.spoken && last) && html`<${Button} data-go variant=${s.run ? 'secondary' : 'primary'} onClick=${press} class="max-md:w-full">${s.run ? 'סיימתי את המשפט' : !s.spoken ? 'להתחיל להציג' : 'המשפט הבא'}<//>`}</div>`
+          : ph === 'here'
+            ? html`<div class="pop-in flex min-w-0 flex-1 flex-wrap items-center gap-3">
+                <p role="status" class="min-w-0 flex-1 basis-[260px] text-[17px] font-semibold leading-snug md:text-[19px]"><b class="block font-display text-[21px] font-black md:text-[24px]">מעכשיו אני בצד שלך.</b>מה שהם אמרו עכשיו, הלקוחות שלך חושבים ולא אומרים. בוא נתקן.</p>
+                ${over && html`<${Button} variant="text" onClick=${onAgain}>להציג שוב<//>`}
+                <${Button} data-go onClick=${onDone} class="max-md:w-full">מתקנים ביחד<${Icon} name="arrow-left" size=${20} /><//>
+              </div>`
+            : html`<p class="min-w-0 flex-1 font-display text-[21px] font-black leading-snug md:text-[25px]">${ph === 'why' ? 'ככה חושב לקוח שלא קנה:' : ''}</p>`}
       </div>
-
-      ${isLine && html`<div class="flex min-h-[104px] flex-wrap items-center justify-between gap-3">
-        <p class="min-w-0 flex-1 basis-[300px] font-display text-[22px] font-bold leading-snug md:text-[26px]">${words.map((w, k) => html`<span key=${`${at}-${k}`} class=${cx('transition-colors duration-200', k < n ? 'text-ink' : 'text-[#8f96a3]')}>${w} </span>`)}</p>
-        ${!cutIn && !doors && html`<${Button} data-go variant=${run ? 'secondary' : 'primary'} onClick=${press} class="max-md:w-full">${run ? 'סיימתי את המשפט' : !spoken ? 'להתחיל להציג' : at === SHOW.length - 1 ? 'מה הם החליטו?' : 'המשפט הבא'}<//>`}
-      </div>`}
-
-      ${q && ph === 'choose' && own === null && html`<div>
-        <div class="grid gap-2 md:grid-cols-3">
-          ${q.opts.map((_, k) => q.opts[(k + who + round) % 3]).map((o, k) => html`<button key=${o.t} type="button" onClick=${() => answer(o)} class=${cx('rise flex items-center rounded-2xl border-2 px-3.5 py-2.5 text-start text-[16px] font-bold leading-snug cursor-pointer', tip && o.k === 'strong' ? 'border-gold bg-[#fdf6e6]' : 'border-line bg-white hover:border-brand-600 hover:bg-[#f6f9ff]')} style=${{ animationDelay: `${150 + k * 90}ms` }}>${o.t}</button>`)}
-        </div>
-        <div class="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-[14px] font-bold">
-          <button type="button" onClick=${() => setTip(true)} class="inline-flex items-center gap-1.5 text-brand-600 hover:underline cursor-pointer"><${SharkAvatar} size=${24} mood="thinking" />כריש, מה הכי חזק?</button>
-          <button type="button" onClick=${() => setOwn('')} class="inline-flex items-center gap-1.5 text-ink-2 hover:text-brand-600 cursor-pointer"><${Icon} name="pencil" size=${15} />לענות במילים שלי</button>
-        </div>
-      </div>`}
-
-      ${q && ph === 'choose' && own !== null && html`<div class="flex flex-wrap items-end gap-2.5">
-        <textarea autofocus rows="2" value=${own} onInput=${(e) => setOwn(e.target.value)} placeholder="במילים שלך" aria-label="התשובה שלך לכריש" class="min-h-[76px] min-w-0 flex-1 basis-[300px] resize-none rounded-2xl border-2 border-line bg-white px-4 py-2.5 text-[17px] leading-snug focus:border-brand-600 focus:outline-none"></textarea>
-        <div class="flex items-center gap-2"><${Button} variant="text" onClick=${() => setOwn(null)}>לתשובות המוכנות<//><${Button} onClick=${sendOwn} disabled=${own.trim().split(/\s+/).filter(Boolean).length < 2}>לענות<//></div>
-      </div>`}
-
-      ${q && ph === 'push' && html`<div class="rise flex flex-wrap items-center gap-3">
-        <div class="min-w-0 flex-1 basis-[320px] rounded-2xl border-2 border-gold bg-[#fdf6e6] px-4 py-2.5">
-          <p class="text-[14px] font-semibold text-muted">במקום: ${pick.t}</p>
-          <p class="font-display text-[19px] font-bold leading-snug">${strong.t}</p>
-        </div>
-        <div class="flex items-center gap-2 max-md:w-full"><${Button} data-go onClick=${save} class="max-md:flex-1">להגיד את זה<//><${Button} variant="text" onClick=${() => setPh('stay')}>להישאר עם שלי<//></div>
-      </div>`}
-
-      ${q && (ph === 'won' || ph === 'stay') && html`<div class="flex min-h-[70px] flex-wrap items-center justify-between gap-3">
-        <p class="min-w-0 flex-1 basis-[300px] font-display text-[20px] font-bold leading-snug">${pick.t}</p>
-        <${Button} data-go onClick=${next} class="max-md:w-full">ממשיכים<${Icon} name="arrow-left" size=${20} /><//>
-      </div>`}
-
-      ${end && html`<div class="flex min-h-[70px] flex-wrap items-center justify-between gap-3">
-        <p class="font-display text-[22px] font-black leading-snug md:text-[26px]">${!decided ? 'הם מחליטים...' : ins.some(Boolean) ? `${ins.filter(Boolean).length} מתוך 3 בפנים.` : 'עוד תשובה אחת, והם בפנים.'}</p>
-        ${decided && extra > 0 && html`<span class="inline-flex items-center gap-1.5 rounded-full bg-[#fdf6e6] px-3 py-1.5 text-[15px] font-bold ring-1 ring-gold"><${Icon} name="clock" size=${17} />הם הוסיפו לך ${extra} שניות</span>`}
-        ${past && html`<${Button} variant="text" onClick=${onAgain}>להציג שוב<//>`}
-        ${decided && html`<${Button} data-go onClick=${() => onDone({ meters, ins, saves, round, extra }, said.current)} class="max-md:w-full">ומה עכשיו?<${Icon} name="arrow-left" size=${20} /><//>`}
-      </div>`}
     </section>
-    <div class="mt-2 flex h-8 items-center justify-center gap-2.5 text-[13.5px] font-semibold text-muted"><${SoundButton} />${isLine && html`<span>אומרים בקול, בקצב של המילים. לא מקליטים.</span>`}</div>
+    <${Foot} hint=${ph === 'line'} />
+    ${ph === 'cross' && html`<img ref=${fly} src="assets/shark/shark-happy.svg" alt="" class="pointer-events-none fixed z-40 rounded-full opacity-0 shadow-2xl" />`}
   </div>`;
 }
 
-// ---------- what it takes: each shark in turn says what a successful business needs (12 empty boxes = everything
-// the system builds). Below: the shark on WhatsApp, a card to share, another round, the whole pitch ----------
-const ALL_NEEDS = NEEDS.flatMap((n, k) => n.items.map((x, i) => ({ ...x, k, i })));
-const Need = ({ x, on }) => html`<li class=${cx('flex min-h-[34px] items-center gap-2.5 text-[16px] font-bold leading-tight', on ? 'rise' : 'opacity-0')} style=${{ animationDelay: `${350 + x.i * 380}ms` }}><span class="h-5 w-5 shrink-0 rounded-[6px] border-2 border-dashed border-brand-600/70 bg-white"></span>${x.t}</li>`;
-export function Result({ a, lines, game, wa, seen, onSeen, onWa, onNext, onAgain }) {
-  const [copied, setCopied] = useState(false);
-  const [card, setCard] = useState(null);
-  const scene = useRef();
-  const count = game.ins.filter(Boolean).length;
-  const [at, setAt] = useState(seen ? NEEDS.length : -1); // who is talking (index in NEEDS); NEEDS.length = all 12 are out
-  const all = at >= NEEDS.length;
-  useEffect(() => {
-    if (all) return onSeen();
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return setAt(NEEDS.length);
-    const id = setTimeout(() => setAt(at + 1), at < 0 ? 900 : 3700);
-    return () => clearTimeout(id);
-  }, [at]);
-  const now = NEEDS[at];
-  useEffect(() => {
-    const id = setTimeout(async () => {
-      try {
-        setCard(await shareCard({ svgs: [...scene.current.querySelectorAll('[data-shark]')], ins: game.ins, name: a.name, line: lines.close }));
-      } catch (e) {
-        console.warn('share card', e);
-      }
-    }, 500);
-    return () => clearTimeout(id);
-  }, []);
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(BEATS.map((b) => lines[b.id]).join('\n'));
-      setCopied(true);
-    } catch {
-      window.dispatchEvent(new CustomEvent('fb:toast', { detail: 'הדפדפן חסם את ההעתקה. אפשר לסמן את הטקסט ולהעתיק.' }));
-    }
+// ---------- round 2: together ----------
+// past = the finished round: coming back shows how it ended. hold = the "?" is open, the clock waits.
+export function Together({ a, raw, said, lines, past = null, hold = false, onAgain, onDone }) {
+  const show = SHOW[2];
+  const broad = useRef(reasonsOf(raw).some((r) => r.kind === 'who') && a.who === raw.who).current; // stayed with "ילדים"
+  const reply = said.think ? said.think.t : `${String(said.where?.t || '').replace(/[.\s]+$/, '')}. שם הם כבר נמצאים.`;
+  const s = useShow(show, lines, !!past);
+  const [meters, setMeters] = useState(past ? past.meters : [METER.start, METER.start, METER.start]);
+  const [gain, setGain] = useState(null);
+  const [speak, setSpeak] = useState(past ? null : { who: 0, t: 'חזרת. והפעם לא לבד.' });
+  const [answered, setAnswered] = useState(false);
+  const [marks, setMarks] = useState(past ? past.marks : []);
+  const [spot, setSpot] = useState(null);
+  const [decided, setDecided] = useState(!!past);
+  const [wow, setWow] = useState(null);
+  const [left, setLeft] = useState(CLOCK.start);
+  const [plus, setPlus] = useState(null);
+  const [started, setStarted] = useState(false);
+  const [waits, setWaits] = useState(false); // low, already got more here: the clock waits
+  const rescued = useRef(-1);
+  const ask = s.item && !s.isLine;
+  const end = s.at >= show.length;
+  const add = (arr, main) => {
+    setMeters((m) => m.map((x, i) => clamp(x + arr[i])));
+    setGain({ who: main, n: arr[main], k: Date.now() });
   };
-  // On a phone: the share sheet with the picture. Elsewhere: WhatsApp with the text.
-  const share = async () => {
-    const text = shareText(count);
-    const file = card && new File([card.blob], 'flowbiz-sharks.png', { type: 'image/png' });
-    if (file && matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
-      try {
-        await navigator.share({ files: [file], text });
-      } catch {}
-      return;
-    }
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+  const give = (w, sec) => {
+    setLeft((x) => x + sec);
+    setPlus({ who: w, n: sec, k: Date.now() });
+    play('time');
   };
-  return html`<div class="mx-auto max-w-[1120px] px-4 py-5 md:px-8">
-    <h1 class="fb-h1 mb-3 text-center text-[27px] md:text-[36px]">${count === 3 ? 'שלושתם בפנים.' : !count ? 'כמעט בפנים.' : `${count} מתוך 3 בפנים.`} כדי להפוך ל<span class="fb-marker">עסק מצליח</span> צריך:</h1>
-    <div class="mx-auto max-w-[760px]">
-      <div ref=${scene}><${Arena} speak=${now ? { who: now.who, t: now.t } : all ? { who: 1, t: '12 דברים. בלי קיצורי דרך.' } : null} spot=${now ? now.who : null} moods=${game.ins.map((x) => (x ? 'smile' : 'listen'))} /></div>
-      <div class="mt-3 grid grid-cols-3 gap-3 max-md:hidden">
-        ${[0, 1, 2].map((w) => html`<ul key=${w} class="rounded-2xl bg-white px-3.5 py-2 ring-1 ring-line">${ALL_NEEDS.filter((x) => NEEDS[x.k].who === w).map((x) => html`<${Need} key=${x.step} x=${x} on=${at >= x.k} />`)}</ul>`)}
-      </div>
-      <ul class="mt-3 grid grid-cols-2 gap-x-3 rounded-2xl bg-white px-3 py-2 ring-1 ring-line md:hidden">${ALL_NEEDS.map((x) => html`<${Need} key=${x.step} x=${x} on=${at >= x.k} />`)}</ul>
-      <div class="mt-4 flex min-h-[64px] flex-wrap items-center gap-x-4 gap-y-3">
-        <div class="flex min-w-0 flex-1 basis-[300px] items-center gap-3"><${SharkAvatar} size=${60} mood=${all ? 'happy' : 'thinking'} /><${Says}>${all ? `נשמע הרבה${a.name ? `, ${a.name}` : ''}? את כל ה-12 אנחנו בונים ביחד.` : 'לא להיבהל. אני רושם הכול.'}<//></div>
-        ${all
-          ? html`<${Button} onClick=${onNext} class="pop-in max-md:w-full">איך עושים את זה?<${Icon} name="arrow-left" size=${20} /><//>`
-          : html`<button type="button" onClick=${() => setAt(NEEDS.length)} class="text-[15px] font-bold text-muted hover:text-brand-600 cursor-pointer">להראות הכול</button>`}
-      </div>
+  const ticking = started && !end && !waits && !hold && !(s.item === 'close' && s.spoken);
+  useEffect(() => {
+    if (!ticking) return;
+    const id = setInterval(() => document.hidden || setLeft((x) => Math.max(0, x - 1)), 1000);
+    return () => clearInterval(id);
+  }, [ticking]);
+  useEffect(() => {
+    if (!ticking || left > 10) return;
+    if (left > CLOCK.low) return play('tick');
+    if (rescued.current === s.at) return setWaits(true);
+    rescued.current = s.at;
+    if (!ask) setSpeak({ who: 1, t: 'לא עוצרים באמצע. עוד קצת זמן.' });
+    give(1, CLOCK.rescue);
+  }, [left, ticking]);
+  // A line is done: the panel reacts. The question cuts in by itself.
+  useEffect(() => {
+    if (!s.spoken) return;
+    const r = s.item === 'what' && broad ? { who: 2, t: 'עדיין רחב לי. למי בדיוק?', gain: [6, 6, METER.out], mood: 'doubt' } : reactOf(2, s.item, raw);
+    setSpeak({ who: r.who, t: r.t });
+    if (r.time) give(r.who, r.time);
+    setWow(r.mood ? { who: r.who, mood: r.mood } : null);
+    add(r.gain, r.who);
+    play('nod');
+    if (typeof show[s.at + 1] === 'object') s.later(2300, next);
+  }, [s.spoken]);
+  const next = () => {
+    const x = show[s.at + 1];
+    setWaits(false);
+    setWow(null);
+    s.move(s.at + 1);
+    if (x === undefined) return decide();
+    if (typeof x === 'string') return setSpeak(null);
+    setSpeak({ who: x.ask, t: askOf(a) });
+    play('ask');
+  };
+  const answer = () => {
+    setAnswered(true);
+    setWaits(false);
+    setSpeak({ who: 1, t: said.think ? 'זה כבר לא היה נותן לי להיעלם.' : 'סוף סוף מקום אחד, וברור.' });
+    give(1, CLOCK.strong);
+    add([0, METER.answer, 0], 1);
+    play('up');
+  };
+  // The decisions, one at a time: the light stays on one shark, a drum roll, then the answer.
+  const decide = () => {
+    ORDER.forEach((i, k) => {
+      s.later(k * 3300, () => (setSpot(i), setSpeak(null), play('drum')));
+      s.later(k * 3300 + 1500, () => {
+        const m = i === 1 ? 'wait' : i === 2 && broad ? 'no' : 'in';
+        setMarks((x) => Object.assign([...x], { [i]: m }));
+        setSpeak({ who: i, t: m === 'in' ? (i === 2 && said.moment ? 'עכשיו ברור לי גם למה היום. אני בפנים.' : YES[i]) : m === 'no' ? NOT_YET : conditionOf(a) });
+        play(m === 'in' ? 'yes' : 'ask');
+      });
+    });
+    s.later(3 * 3300 + 700, () => {
+      setSpot(null);
+      setDecided(true);
+      confetti('chapter');
+    });
+  };
+  const ins = [0, 1, 2].map((i) => marks[i] === 'in');
+  const count = ins.filter(Boolean).length;
+  const press = () => {
+    if (s.run) return s.finish();
+    if (!s.spoken) return (setStarted(true), setSpeak(null), s.start());
+    next();
+  };
+  const moods = [0, 1, 2].map((i) => {
+    if (end) return marks[i] === 'in' ? 'smile' : marks[i] ? 'listen' : spot === i ? 'stern' : 'listen';
+    if (wow?.who === i) return wow.mood;
+    if (ask && i === 1) return answered ? 'smile' : 'stern';
+    return meters[i] >= METER.in ? 'smile' : meters[i] >= 50 ? 'listen' : ['doubt', 'stern', 'listen'][i];
+  });
+  const cutIn = s.spoken && typeof show[s.at + 1] === 'object';
+  const beat = (id) => BEATS.find((b) => b.id === id)?.whisper;
+  const whisper = end
+    ? decided ? '' : 'עשינו את שלנו. עכשיו הם.'
+    : ask ? (answered ? 'בדיוק ככה. ועכשיו המשפט שהם יזכרו.' : 'לזה התכוננו.')
+      : s.spoken ? (cutIn ? 'רגע, הוא רוצה לשאול.' : beat(show[s.at + 1]) || 'זהו. עכשיו הם מחליטים.') : beat(s.item);
+
+  return html`<div class="mx-auto flex min-h-full max-w-[900px] flex-col justify-center px-3 py-3 md:px-8">
+    <div class="mx-auto w-full max-w-[740px]">
+      <${Arena} moods=${moods} meters=${end ? null : meters} speak=${speak} lean=${ask && !answered ? 1 : null} spot=${end && !decided ? spot : null} marks=${marks} gain=${gain} time=${end ? null : plus} seat="empty" />
     </div>
-    <div class="mt-8 grid items-start gap-4 border-t border-dashed border-line pt-5 md:grid-cols-3">
-      <${WaCard} on=${wa} onOpen=${onWa} />
-      <div class="flex gap-4 rounded-2xl bg-white p-3 ring-1 ring-line">
-        <div class="aspect-[4/5] w-[104px] shrink-0 overflow-hidden rounded-xl bg-brand-100">${card && html`<img src=${card.url} alt="הכרטיס לשיתוף: ${count} מתוך 3 כרישים בפנים" class="pop-in h-full w-full object-cover" />`}</div>
-        <div class="flex min-w-0 flex-col items-start justify-center gap-2">
-          <p class="text-[16px] font-bold leading-snug">כמה כרישים יהיו בפנים אצל חבר שלך?</p>
-          <button type="button" onClick=${share} class="inline-flex h-10 items-center gap-2 rounded-xl bg-white px-3.5 text-[15px] font-bold text-[#157a3e] ring-2 ring-[#1fa855]/60 hover:bg-[#f0faf4] cursor-pointer"><${Icon} name="send" size=${16} />לאתגר חבר בווצאפ</button>
-          ${card && html`<a href=${card.url} download="flowbiz-sharks.png" class="inline-flex items-center gap-1.5 text-[14px] font-bold text-brand-600 hover:underline"><${Icon} name="download" size=${15} />להוריד את התמונה</a>`}
+    <section class=${cx(PANEL_BOX, end ? 'mt-2.5' : 'mt-4 !pt-7')}>
+      ${!end && html`<${Clock} left=${left} hurry=${started && left <= 10} waits=${waits} />`}
+      <div class="flex min-h-[112px] items-center gap-3.5 md:gap-5">
+        <${Duo} on label mood=${decided || answered ? 'happy' : 'calm'} />
+        <div class="min-w-0 flex-1">
+          ${whisper && html`<p key=${whisper} role="status" class="slide-in mb-2 text-[15px] font-bold leading-snug text-brand-600 md:text-[16px]">${whisper}</p>`}
+          ${s.isLine && html`<div class="flex flex-wrap items-center gap-3"><${Words} words=${s.words} n=${s.n} />${!cutIn && html`<${Button} data-go variant=${s.run ? 'secondary' : 'primary'} onClick=${press} class="max-md:w-full">${s.run ? 'סיימתי את המשפט' : !s.spoken ? 'להתחיל להציג' : s.at === show.length - 1 ? 'מה הם החליטו?' : 'המשפט הבא'}<//>`}</div>`}
+          ${ask && html`<div class="flex flex-wrap items-center gap-3">
+            <p class="min-w-0 flex-1 basis-[260px] font-display text-[20px] font-bold leading-snug md:text-[23px]">${reply}</p>
+            <${Button} data-go onClick=${answered ? next : answer} class="max-md:w-full">${answered ? 'המשפט האחרון' : 'להגיד את זה'}<//>
+          </div>`}
+          ${end && html`<div class="flex flex-wrap items-center gap-3">
+            <p class="min-w-0 flex-1 basis-[260px] text-[17px] font-semibold leading-snug md:text-[19px]"><b class="block font-display text-[23px] font-black md:text-[28px]">${!decided ? 'הם מחליטים...' : count === 2 ? 'שניים בפנים!' : 'אחד בפנים!'}</b>${decided && (count === 2 ? 'השלישי מחכה ללקוח. בוא נביא אותו.' : 'השניים האחרים יחכו. בוא נביא לקוח.')}</p>
+            ${past && html`<${Button} variant="text" onClick=${onAgain}>להציג שוב<//>`}
+            ${decided && html`<${Button} data-go onClick=${() => onDone({ meters, ins, marks })} class="max-md:w-full">איך מביאים לקוחות?<${Icon} name="arrow-left" size=${20} /><//>`}
+          </div>`}
         </div>
       </div>
-      <div class="space-y-3">
-        <details class="rounded-2xl bg-white px-4 py-3 ring-1 ring-line">
-          <summary class="flex cursor-pointer items-center gap-2 text-[16px] font-bold"><${Icon} name="file-text" size=${18} class="text-brand-600" />הפיץ' המלא שלך<${Icon} name="chevron-down" size=${17} class="ms-auto text-muted" /></summary>
-          <div class="mt-2.5 space-y-1.5 text-[16px] leading-snug">${BEATS.map((b) => html`<p key=${b.id}>${lines[b.id]}</p>`)}</div>
-          <button type="button" onClick=${copy} class="mt-2.5 inline-flex items-center gap-1.5 text-[14px] font-bold text-brand-600 hover:underline cursor-pointer"><${Icon} name=${copied ? 'check' : 'copy'} size=${15} />${copied ? 'הועתק' : 'להעתיק'}</button>
-        </details>
-        <button type="button" onClick=${onAgain} class="flex w-full items-center gap-2 rounded-2xl bg-white px-4 py-3 text-[16px] font-bold ring-1 ring-line hover:ring-brand-300 cursor-pointer"><${Icon} name="rotate-ccw" size=${17} class="text-brand-600" />עוד סיבוב, שאלות חדשות</button>
-      </div>
-    </div>
+    </section>
+    <${Foot} hint=${s.isLine} />
   </div>`;
 }
