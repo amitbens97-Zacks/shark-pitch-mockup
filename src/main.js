@@ -217,7 +217,7 @@ function App({ view: shellView, onViewChange }) {
     together: () => html`<${Together} key=${`${nav.sid}${sub}${from}`} a=${s.a} said=${s.said} lines=${s.lines || {}} past=${sub ? s.game : null} from=${sub ? null : from} hold=${explain.screen === 'together'} onAgain=${() => (setFrom(null), set({ game: null }), go('together', 0, { replace: true }))} onDone=${(r) => (set(r), mark(), go('result'))} />`,
     result: () => html`<${Result} a=${s.a} game=${s.game} onNext=${() => go('today')} />`,
     today: () => html`<${Today} s=${s} to=${s.to} setTo=${(to) => set({ to })} sent=${s.sent} onSent=${() => set({ sent: true })} wa=${s.wa} onWa=${() => setWa(true)} onNext=${() => go('offer')} />`,
-    offer: () => html`<${BigOffer} key=${nav.sid} a=${s.a} seen=${s.allSeen} onSeen=${() => s.allSeen || set({ allSeen: true })} onPay=${() => setPay(true)} onLater=${later} />`,
+    offer: () => html`<${BigOffer} key=${nav.sid} a=${s.a} said=${s.said} seen=${s.allSeen} onSeen=${() => s.allSeen || set({ allSeen: true })} onPay=${() => setPay(true)} onLater=${later} />`,
     welcome: () => html`<${Welcome} s=${s} hours=${hours} done=${done} onNext=${() => (done.length < CHECKS.length ? go('s2') : step6())} onHome=${() => go('home')} />`,
     home: () => html`<${Home} s=${s} onWa=${() => setWa(true)} done=${done} deal=${deal} onOpen=${(n) => go(STEP_SCREEN[n])} onStep6=${step6} onDeal=${() => go(done.length === CHECKS.length ? 'deal' : 'offer')} />`,
     s2: () => html`<${Step2} ...${stepProps(2)} />`,

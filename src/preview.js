@@ -2,14 +2,15 @@
 // this same screen (PayDialog in deal.js). A rail of 12 products (steps 3-14, the same 12 the sharks asked for);
 // the open one shows what the pitch gave (from), the finished product at work (sims.js), and what gets developed
 // in that step. It plays by itself until touched,
-// and ends on one screen with all 12 together (allview.js, Amit 16.12). All the simulations are the demo's (persona.md).
+// and ends on one screen with all 12 together (allview.js, Amit 16.12). All the simulations show the visitor's own business (kits.js).
 // extra = what is NOT in the 1 ₪: said right there, never only in the small print.
-import { html, useState, useEffect, Icon, cx } from './lib.js';
+import { html, useState, useEffect, useMemo, Icon, cx } from './lib.js';
 import { SharkAvatar } from './components.js';
-import { NEEDS, PRICE, REMINDER, FIRST_CHARGE, isDemoField } from './data.js';
+import { NEEDS, PRICE, REMINDER, FIRST_CHARGE } from './data.js';
 import { Sim } from './pitch.js';
 import { AllView, PriceBand } from './allview.js';
 import { SIMS } from './sims.js';
+import { kitOf } from './kits.js';
 
 // The rail speaks in the sharks' own words, so it is clearly the same 12 things.
 const ASKED = Object.fromEntries(NEEDS.flatMap((n) => n.items.map((x) => [x.step, x.t])));
@@ -44,11 +45,12 @@ function PriceCard({ name, onPay, onLater }) {
 }
 
 const ALL = BUILT.length; // the last stop of the rail: everything on one screen
-export function BigOffer({ a, seen, onSeen, onPay, onLater }) {
+export function BigOffer({ a, said, seen, onSeen, onPay, onLater }) {
   const [at, setAt] = useState(seen ? ALL : 0);
   const [auto, setAuto] = useState(!seen);
   const whole = at === ALL;
   const it = BUILT[at];
+  const kit = useMemo(() => kitOf(a, said), [a, said]);
   const Product = !whole && SIMS[it.step];
   useEffect(() => {
     if (whole) return onSeen();
@@ -69,12 +71,12 @@ export function BigOffer({ a, seen, onSeen, onPay, onLater }) {
       ${!whole && html`<${SharkAvatar} size=${84} mood="happy" />`}
       <div class="min-w-0">
         <h1 key=${whole} class=${cx('fb-h1 text-[27px] leading-tight md:text-[38px]', whole && 'pop-in')}>${whole ? 'הכול ביחד,' : 'כל מה שחסר כדי שיקנו,'} <span class="fb-marker">ב-1 ₪</span></h1>
-        <p class="mt-1 text-[16px] text-ink-2 md:text-[17px]">${whole ? 'מה שהכרישים ביקשו, תנאי אחרי תנאי. נגיעה פותחת כל אחד.' : 'אני בונה איתך את כל ה-12, מהפיץ\' שלנו.'}${!isDemoField(a) && ' ההדמיות כאן הן של יואב, מאמן כדורגל.'}</p>
+        <p class="mt-1 text-[16px] text-ink-2 md:text-[17px]">${whole ? 'מה שהכרישים ביקשו, תנאי אחרי תנאי. נגיעה פותחת כל אחד.' : 'ככה זה ייראה בעסק שלך. בונים את כל ה-12 ביחד.'}</p>
       </div>
       ${whole && html`<button type="button" onClick=${again} class="ms-auto inline-flex shrink-0 items-center gap-1.5 text-[15px] font-bold text-brand-600 hover:underline cursor-pointer max-md:hidden"><${Icon} name="rotate-ccw" size=${16} />לראות שוב אחד אחד</button>`}
     </div>
     ${whole
-      ? html`<div key="all"><${AllView} items=${BUILT} onOpen=${open} /><${PriceBand} onPay=${onPay} onLater=${onLater} />
+      ? html`<div key="all"><${AllView} items=${BUILT} kit=${kit} onOpen=${open} /><${PriceBand} onPay=${onPay} onLater=${onLater} />
           <button type="button" onClick=${again} class="mt-4 inline-flex w-full items-center justify-center gap-1.5 text-[15px] font-bold text-brand-600 md:hidden"><${Icon} name="rotate-ccw" size=${16} />לראות שוב אחד אחד</button>
         </div>`
       : html`
@@ -91,7 +93,7 @@ export function BigOffer({ a, seen, onSeen, onPay, onLater }) {
           <div><p class="text-[14px] font-bold text-muted">מבוסס על: <span class="text-ink-2">${typeof it.from === 'function' ? `"${it.from(a)}"` : it.from}</span></p><h2 class="font-display text-[23px] font-black leading-tight md:text-[27px]">${it.title}</h2></div>
           <${Sim} step=${it.step} name=${it.name} />
         </div>
-        <div key=${at} class="flex min-h-[318px] flex-1 flex-col justify-center"><${Product} /></div>
+        <div key=${at} class="flex min-h-[318px] flex-1 flex-col justify-center"><${Product} k=${kit} /></div>
         <ul key=${`d${at}`} class="mt-4 grid gap-x-5 gap-y-1.5 text-[15px] font-bold md:grid-cols-3">${it.deep.map((t, i) => html`<li key=${t} class="rise flex items-center gap-2" style=${{ animationDelay: `${500 + i * 180}ms` }}><span class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-600 text-white"><${Icon} name="check" size=${14} /></span>${t}</li>`)}</ul>
         ${it.extra && html`<p class="rise mt-3 rounded-xl bg-warn-50 px-3 py-2 text-[14px] font-semibold text-warn">${it.extra}</p>`}
       </section>

@@ -98,7 +98,7 @@ function Who({ raw, a, set, onNext }) {
     <${Log} talk=${talk} />
     ${st === 'why' && html`<${Button} data-go onClick=${() => (setSt('pick'), talk.add({ bot: 'הנה 3 כיוונים מהתחום שלך. את מי מהם כבר יצא לך לפגוש?' }))} class="max-md:w-full">בוא נבחר למי<${Icon} name="arrow-left" size=${20} /><//>`}
     ${st === 'pick' && html`<div class="space-y-3"><${Options} list=${opts} onPick=${choose} /><${Line} talk=${talk} go=${(t) => choose({ t })} place="כיוון אחר, או שאלה אליי" ready=${PREP_ASK.pick(opts)} /><button type="button" onClick=${() => choose({ t: raw.who, why: 'בסדר, נישאר עם זה. הכריש הראשון עוד ישאל.' })} class="text-[15px] font-bold text-muted hover:text-ink cursor-pointer">להישאר עם "${raw.who}"</button></div>`}
-    ${st === 'grow' && html`<div class="space-y-3"><${Options} list=${near || ideasFor('pain', a)} onPick=${hurt} /><${Line} talk=${talk} go=${(t) => hurt({ t })} place="במילים שלהם, או שאלה אליי" ready=${PREP_ASK.grow()} /></div>`}
+    ${st === 'grow' && html`<div class="space-y-3"><${Options} list=${near || ideasFor('pain', { ...a, who })} onPick=${hurt} /><${Line} talk=${talk} go=${(t) => hurt({ t })} place="במילים שלהם, או שאלה אליי" ready=${PREP_ASK.grow()} /></div>`}
     ${st === 'draft' && html`<div class="rise space-y-3">
       <div class="grid gap-3 rounded-3xl bg-white p-4 ring-2 ring-brand-600 md:grid-cols-2">
         <label class="block"><span class="mb-1 block text-[14px] font-bold text-muted">למי זה</span><textarea rows="2" value=${who} onInput=${(e) => setWho(e.target.value)} class=${area}></textarea></label>

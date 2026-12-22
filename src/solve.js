@@ -48,7 +48,7 @@ export function Today({ s, to, setTo, sent, onSent, wa, onWa, onNext }) {
   const [open, setOpen] = useState(null); // card | pitch
   const [ask, setAsk] = useState(false);
   const text = own ?? messageOf(a, to, kind);
-  const ready = !/___/.test(text);
+  const ready = !/___/.test(text) && !!text.trim(); // ready also without a name
   const box = useRef();
   useEffect(() => {
     const el = box.current;
@@ -57,7 +57,7 @@ export function Today({ s, to, setTo, sent, onSent, wa, onWa, onNext }) {
   }, [text]);
   // The name also changes inside a message that was already edited.
   const rename = (v) => {
-    if (own !== null) setOwn(own.replace(`היי ${to.trim() || '___'}`, `היי ${v.trim() || '___'}`));
+    if (own !== null) setOwn(own.replace(to.trim() ? `היי ${to.trim()}` : 'היי', v.trim() ? `היי ${v.trim()}` : 'היי'));
     setTo(v);
   };
   const send = () => {
@@ -83,14 +83,14 @@ export function Today({ s, to, setTo, sent, onSent, wa, onWa, onNext }) {
         <p class="mb-2 text-[16px] font-bold">למי שולחים?</p>
         <div role="radiogroup" class="flex flex-wrap gap-2">${list.map((id) => html`<button key=${id} type="button" role="radio" aria-checked=${kind === id} onClick=${() => (setKind(id), setOwn(null))} class=${cx('min-h-[44px] rounded-xl px-3.5 text-[16px] font-bold cursor-pointer', kind === id ? 'bg-brand-600 text-white' : 'bg-white ring-[1.5px] ring-line hover:ring-brand-600')}>${SEND_TO[id].t}</button>`)}</div>
         <p key=${kind} class="slide-in mt-2 text-[15px] font-semibold text-brand-700">${SEND_TO[kind].why}</p>
-        <input value=${to} onInput=${(e) => rename(e.target.value)} placeholder="השם הפרטי שלו" aria-label="השם הפרטי שלו" class="mt-3 h-[52px] w-full max-w-[340px] rounded-2xl border-2 border-line bg-white px-4 text-[18px] focus:border-brand-600 focus:outline-none" />
+        <input value=${to} onInput=${(e) => rename(e.target.value)} placeholder="השם הפרטי שלו (לא חובה)" aria-label="השם הפרטי שלו" class="mt-3 h-[52px] w-full max-w-[340px] rounded-2xl border-2 border-line bg-white px-4 text-[18px] focus:border-brand-600 focus:outline-none" />
       </div>
       <div>
         <div class="wa-screen rounded-3xl p-4 ring-1 ring-line">
           <p class="mb-2 flex items-center gap-1.5 text-[14px] font-bold text-ink-2"><${Icon} name="pencil" size=${15} />ההודעה שלך. אפשר לשנות כל מילה.</p>
           <textarea ref=${box} aria-label="ההודעה" rows="4" value=${text} onInput=${(e) => setOwn(e.target.value)} class="wa-bubble wa-out block !max-w-full w-full resize-none overflow-hidden !px-3.5 !py-3 !text-[17px] !leading-relaxed focus:outline-none focus:ring-2 focus:ring-[#1fa855]"></textarea>
           <div class="mt-3 flex flex-wrap items-center gap-2.5">
-            <button type="button" onClick=${send} disabled=${!ready} class="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#1fa855] px-5 text-[17px] font-bold text-white hover:bg-[#178a45] disabled:opacity-50 cursor-pointer disabled:cursor-default"><${Icon} name="send" size=${18} />${ready ? 'לשלוח בווצאפ' : 'קודם שם, ושולחים'}</button>
+            <button type="button" onClick=${send} disabled=${!ready} class="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-[#1fa855] px-5 text-[17px] font-bold text-white hover:bg-[#178a45] disabled:opacity-50 cursor-pointer disabled:cursor-default"><${Icon} name="send" size=${18} />לשלוח בווצאפ</button>
             <button type="button" onClick=${() => copy(text, onSent)} disabled=${!ready} class="inline-flex h-12 items-center gap-2 rounded-xl bg-white px-4 text-[16px] font-bold ring-1 ring-line disabled:opacity-50 cursor-pointer disabled:cursor-default"><${Icon} name="copy" size=${17} />להעתיק</button>
           </div>
         </div>

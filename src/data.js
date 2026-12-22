@@ -13,7 +13,7 @@
 //      back at the end of step 5 (plan → month → bot → deal).
 // Demo = the shared football coach (persona.md), addressed as "אתה".
 
-import { sayOfPain, sharpen, whereList } from './ideas.js';
+import { sayOfPain, whoAndPain, sharpen, whereList } from './ideas.js';
 
 export const PARTNER = { name: 'הכריש', role: 'השותף העסקי' };
 export const DEMO = 'football';
@@ -87,7 +87,7 @@ export function scriptOf(a) {
   const pro = picks('why', a.why).some((w) => optOf(w)?.pro);
   return {
     hi: hiOf(a),
-    open: a.pain ? sayOfPain(a.pain) || `הבעיה שחוזרת אצל הלקוחות שלי: ${clean(a.pain)}.` : '',
+    open: a.pain ? sayOfPain(a.pain, a.who) || `הבעיה שחוזרת אצל הלקוחות שלי: ${clean(a.pain)}.` : '',
     what: `זה בשביל ${forWho(a.who)}.`,
     offer: a.offer ? `מה מקבלים? ${clean(a.offer)}.` : '',
     why: `למה דווקא אצלי? ${whySay(a)}.${pro && isDemoField(a) ? ' ברור לי מה מאמן בודק כשהוא בוחר הרכב.' : ''}`,
@@ -268,20 +268,26 @@ export const sendList = (a) => ({ think: ['think', 'friend', 'past'], start: ['f
 // tone: '' | 'short' | 'warm'
 const PERSON = /^(אני )?(מאמנ|מאמן|מטפל|יועצ|יועץ|מלוו|מורה|צלמ|צלם|מעצב|קוסמטיקאי|נטורופת|תזונאי|מדריכ|מדריך|עורכ|עורך)/; // a field answered with a profession
 export function messageOf(a, to, kind, tone = '') {
-  const n = clean(to) || '___';
-  const hi = tone === 'warm' ? `היי ${n}, מה שלומך? יש לי משהו לספר לך.` : `היי ${n}, מה שלומך?`;
+  const n = clean(to);
+  const hey = n ? `היי ${n}` : 'היי';
+  const hi = tone === 'warm' ? `${hey}, מה שלומך? יש לי משהו לספר לך.` : `${hey}, מה שלומך?`;
   // The business comes first: it exists, and it has something to sell (Amit 22.12).
   const biz = PERSON.test(clean(a.field)) ? `הקמתי עסק חדש. אני ${clean(a.field).replace(/^אני /, '')}` : `הקמתי עסק חדש ל${clean(a.field)}`;
   const p = partsOf(a.offer);
   const thing = withCount(p.what, byMeeting(a) ? p.count : '') || clean(a.field);
   const you = 'וישר חשבתי עליך.';
-  const pain = sayOfPain(a.pain) || `אני רוצה לעזור ל${clean(a.who).replace(/^ל(?=כל |כולם)/, '')}, עם דבר אחד: ${clean(a.pain)}.`;
-  const help = sayOfPain(a.pain) ? ' אני רוצה לעזור בדיוק להם.' : '';
-  if (kind === 'think') return tone === 'short' ? `היי ${n}, מאז השיחה שלנו דייקתי את ההצעה: ${thing}.\nנשארה לך שאלה פתוחה מהשיחה שלנו? אענה כאן, בלי לחץ.` : `${hi}\nמאז השיחה שלנו דייקתי את ההצעה: ${thing}, ${you}\nכשאומרים "אני אחשוב על זה", בדרך כלל נשארה שאלה אחת פתוחה. מה השאלה שלך? אענה כאן, בלי לחץ.`;
-  if (tone === 'short') return `היי ${n}, ${kind === 'past' ? `פתחתי משהו חדש: ${thing}` : biz}, ${you}\n${pain}\n${kind === 'direct' ? 'זה מוכר לך?' : 'עולה לך מישהו כזה לראש?'}`;
-  if (kind === 'past') return `${hi} איך הולך מאז שעבדנו ביחד?\nפתחתי משהו חדש: ${thing}, ${you}\n${pain}${help}\nעולה לך מישהו כזה לראש? גם שם אחד עוזר לי.`;
-  if (kind === 'direct') return `${hi}\n${biz}, ${you}\n${pain} זה מוכר לך?\nאם כן, אשמח להקשיב 10 דקות ולהגיד מה הייתי עושה במקומך. ואם לא, הכול טוב.`;
-  return `${hi}\n${biz}, ${you}\n${pain}${help}\nעולה לך מישהו כזה לראש? גם שם אחד עוזר לי.`;
+  // Then exactly the people we chose together, with the problem we chose. Never a general sentence (Amit 22.12).
+  const them = `זה מיועד ל${whoAndPain(a)}`;
+  const ask = 'עולה לך מישהו כזה לראש? גם שם אחד יעזור לי מאוד.';
+  const start = kind === 'past' ? `פתחתי משהו חדש${PERSON.test(clean(a.field)) || thing.includes(clean(a.field)) ? '' : ` ב${clean(a.field)}`}: ${thing}` : biz;
+  if (kind === 'think') {
+    const now = `מאז השיחה שלנו דייקתי את ההצעה: ${thing} ל${forWho(a.who)}.`;
+    return tone === 'short' ? `${hey}, ${now}\nנשארה לך שאלה פתוחה? אענה כאן, בלי לחץ.` : `${hi}\n${now}\nכשאומרים "אני אחשוב על זה", בדרך כלל נשארה שאלה אחת פתוחה. מה השאלה שלך? אענה כאן, בלי לחץ.`;
+  }
+  if (tone === 'short') return `${hey}, ${start}, ${you}\n${them}\n${kind === 'direct' ? 'זה מוכר לך?' : 'עולה לך מישהו כזה לראש?'}`;
+  if (kind === 'past') return `${hi} איך הולך מאז שעבדנו ביחד?\n${start}, ${you}\n${them}\n${ask}`;
+  if (kind === 'direct') return `${hi}\n${start}, ${you}\n${them}\nזה מוכר לך? אם כן, אשמח להקשיב 10 דקות ולהגיד מה הייתי עושה במקומך. ואם לא, הכול טוב.`;
+  return `${hi}\n${start}, ${you}\n${them}\n${ask}`;
 }
 // "להתייעץ עם הכריש": tone = he offers another wording, otherwise an answer.
 export const CONSULT = (a, said) => [

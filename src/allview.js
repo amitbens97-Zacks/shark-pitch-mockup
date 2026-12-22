@@ -1,28 +1,28 @@
 // The end of the partner's offer (Amit 16.12): after the 12 products went by one after the other, all of them land
 // on one screen, in 3 columns: each shark's condition and the 4 things that meet it. A full column = he is in too
 // (Amit 22.12). Under them, one band with the price. A tap on a product opens it again.
-// The small pictures are drawn at about 100x60 and grow on a wide screen. They are the demo's (persona.md).
+// The small pictures are drawn at about 100x60 and grow on a wide screen. They show the visitor's own business (kits.js).
 import { html, useState, useEffect, Icon, cx } from './lib.js';
 import { HERO, PRICE, NEEDS, PANEL, REMINDER, FIRST_CHARGE } from './data.js';
 import { SharkAvatar } from './components.js';
 import { SharkHead } from './arena.js';
+import { Mark } from './logo.js';
 import { play } from './sound.js';
 
-const LOGO = 'assets/user/logo-football.png';
 const bubble = (t, cls) => html`<span class=${cx('w-fit rounded-md px-1.5 py-[3px] text-[8px] font-bold leading-none', cls)}>${t}</span>`;
 
 const MINI = {
-  3: () => html`<div class="flex h-[58px] items-end gap-[3px]">${[['150', 18], ['320', 27], ['890', 38], ['2,700', 54]].map(([p, h], i) => html`<span key=${p} class=${cx('flex w-[25px] items-start justify-center rounded-t-md pt-1 text-[7.5px] font-black', i === 3 ? 'bg-brand-600 text-white' : 'bg-white text-money ring-1 ring-brand-200')} style=${{ height: `${h}px` }}>${p}</span>`)}</div>`,
+  3: (k) => html`<div class="flex h-[58px] items-end gap-[3px]">${[18, 27, 38, 54].map((h, i) => [k.steps[i].p.toLocaleString('en-US'), h]).map(([p, h], i) => html`<span key=${p} class=${cx('flex w-[25px] items-start justify-center rounded-t-md pt-1 text-[7.5px] font-black', i === 3 ? 'bg-brand-600 text-white' : 'bg-white text-money ring-1 ring-brand-200')} style=${{ height: `${h}px` }}>${p}</span>`)}</div>`,
   4: () => html`<div class="relative grid h-[60px] w-[60px] place-items-center rounded-full bg-brand-100 ring-1 ring-brand-200"><span class="grid h-[42px] w-[42px] place-items-center rounded-full bg-brand-300/70"><span class="grid h-[24px] w-[24px] place-items-center rounded-full bg-brand-600 text-white"><${Icon} name="user" size=${14} /></span></span></div>`,
   5: () => html`<div class="flex items-end gap-2.5"><span class="h-[36px] w-[22px] rounded-t-md bg-brand-200"></span><span class="h-[54px] w-[22px] rounded-t-md bg-brand-600"></span><span class="whitespace-nowrap pb-1 text-[8px] font-bold leading-[1.5] text-ink-2">15 פניות<br />8 שיחות<br /><b class="text-money">3 לקוחות</b></span></div>`,
-  6: () => html`<div class="flex items-center gap-2"><span class="grid h-[54px] w-[54px] place-items-center rounded-xl bg-white p-1 ring-1 ring-line"><img src=${LOGO} alt="" class="max-h-full max-w-full" /></span><span class="flex flex-col gap-1">${['#2f346f', '#b73833', '#3f5792'].map((c) => html`<span key=${c} class="h-3.5 w-3.5 rounded-full" style=${{ background: c }}></span>`)}</span></div>`,
-  7: () => html`<p class="w-[96px] rounded-lg bg-[#2f346f] px-2 py-2 text-center font-display text-[11px] font-black leading-tight text-white">הופכים כישרון ליכולת, ועולים להרכב.</p>`,
-  8: () => html`<div class="w-[92px] rounded-lg bg-white px-2 py-1.5 ring-1 ring-line"><b class="block font-display text-[10px] font-black leading-none">השחקן הבא</b>${[64, 76, 52].map((w) => html`<span key=${w} class="mt-[5px] block h-[3px] rounded-full bg-line" style=${{ width: `${w}px` }}></span>`)}<span class="mt-1.5 flex items-baseline justify-between leading-none"><s class="text-[8px] text-muted">5,610</s><b class="font-display text-[12px] font-black text-money">2,700 ₪</b></span></div>`,
-  9: () => html`<div class="h-[62px] w-[36px] overflow-hidden rounded-[7px] border-2 border-[#1d2433] bg-white"><span class="relative block h-[34px] bg-[#2f346f] bg-cover bg-center" style=${{ backgroundImage: `linear-gradient(#2f346f55, #2f346fdd), url(${HERO})` }}><span class="absolute bottom-1 start-1 h-[5px] w-[16px] rounded-full bg-[#b73833]"></span></span><span class="mx-1 mt-1 block h-[3px] rounded-full bg-line"></span><span class="mx-1 mt-[3px] block h-[3px] w-3 rounded-full bg-line"></span><span class="mx-1 mt-[4px] block h-[7px] rounded-[2px] bg-[#b73833]"></span></div>`,
+  6: (k) => html`<div class="flex items-center gap-2"><span class="grid h-[54px] w-[54px] place-items-center rounded-xl bg-white p-1 ring-1 ring-line"><${Mark} id=${k.id} c=${k.c} letter=${k.letter} src=${k.logo} class="h-full max-w-full" /></span><span class="flex flex-col gap-1">${k.c.map((c) => html`<span key=${c} class="h-3.5 w-3.5 rounded-full" style=${{ background: c }}></span>`)}</span></div>`,
+  7: (k) => html`<p style=${{ background: k.c[0] }} class="w-[96px] rounded-lg px-2 py-2 text-center font-display text-[11px] font-black leading-tight text-white">${k.line}</p>`,
+  8: (k) => html`<div class="w-[92px] rounded-lg bg-white px-2 py-1.5 ring-1 ring-line"><b class="block font-display text-[10px] font-black leading-none">${k.core}</b>${[64, 76, 52].map((w) => html`<span key=${w} class="mt-[5px] block h-[3px] rounded-full bg-line" style=${{ width: `${w}px` }}></span>`)}<span class="mt-1.5 flex items-baseline justify-between leading-none"><s class="text-[8px] text-muted">${k.items.reduce((s, x) => s + x[1], 0).toLocaleString('en-US')}</s><b class="font-display text-[12px] font-black text-money">${k.money}</b></span></div>`,
+  9: (k) => html`<div class="h-[62px] w-[36px] overflow-hidden rounded-[7px] border-2 border-[#1d2433] bg-white"><span class="relative block h-[34px] bg-cover bg-center" style=${{ backgroundColor: k.c[0], backgroundImage: k.photo ? `linear-gradient(#2f346f55, #2f346fdd), url(${HERO})` : undefined }}>${!k.photo && html`<${Mark} id=${k.id} c=${k.c} letter=${k.letter} class="absolute left-1 top-1 h-[18px] w-[18px] rounded-full bg-white p-[2px]" />`}<span class="absolute bottom-1 start-1 h-[5px] w-[16px] rounded-full" style=${{ background: k.c[1] }}></span></span><span class="mx-1 mt-1 block h-[3px] rounded-full bg-line"></span><span class="mx-1 mt-[3px] block h-[3px] w-3 rounded-full bg-line"></span><span class="mx-1 mt-[4px] block h-[7px] rounded-[2px]" style=${{ background: k.c[1] }}></span></div>`,
   10: () => html`<div class="grid grid-cols-7 gap-[3px]">${Array.from({ length: 28 }, (_, i) => { const on = [1, 3, 5, 8, 10, 12, 15, 17, 19, 22, 24, 26].indexOf(i); return html`<span key=${i} class=${cx('h-[11px] w-[11px] rounded-[3px]', on < 0 ? 'bg-white ring-1 ring-line' : ['bg-[#1877f2]', 'bg-[#c13584]', 'bg-[#0a66c2]'][on % 3])}></span>`; })}</div>`,
   11: () => html`<div class="grid grid-cols-5 gap-[3px]">${[['א׳', 2], ['ב׳', 1], ['ג׳', 2], ['ד׳', 1], ['ה׳', 2]].map(([d, n], i) => html`<span key=${d} class="flex h-[56px] w-[18px] flex-col items-center gap-[3px] rounded-[4px] bg-white pt-[3px] ring-1 ring-line"><b class="text-[7.5px] leading-none">${d}</b>${Array.from({ length: n }, (_, k) => html`<span key=${k} class=${cx('h-[14px] w-[13px] rounded-[3px]', i === 4 && !k ? 'bg-money/70' : k ? 'bg-brand-200' : 'bg-brand-400')}></span>`)}</span>`)}</div>`,
-  12: () => html`<div class="flex w-[98px] flex-col gap-1">${bubble('2,700 ₪ זה הרבה', 'self-start bg-white ring-1 ring-line')}${bubble('מה לא עבד שם?', 'self-end bg-brand-600 text-white')}<span class="flex items-center gap-1 text-[8px] font-bold text-brand-700"><img src="assets/shark/shark-happy.svg" alt="" class="h-[17px] w-[17px] rounded-full bg-white" />שאלה מצוינת</span></div>`,
-  13: () => html`<div class="flex w-[98px] flex-col gap-1 rounded-lg bg-[#ece5dd] p-1.5">${bubble('מתי יש מקום?', 'self-start bg-white')}${bubble('שלישי ב-17:00', 'self-end bg-[#d9fdd3]')}${bubble('מעולה, נקבע', 'self-start bg-white')}</div>`,
+  12: (k) => html`<div class="flex w-[98px] flex-col gap-1">${bubble(`${k.money} זה הרבה`, 'self-start bg-white ring-1 ring-line')}${bubble('מה לא עבד שם?', 'self-end bg-brand-600 text-white')}<span class="flex items-center gap-1 text-[8px] font-bold text-brand-700"><img src="assets/shark/shark-happy.svg" alt="" class="h-[17px] w-[17px] rounded-full bg-white" />שאלה מצוינת</span></div>`,
+  13: (k) => html`<div class="flex w-[98px] flex-col gap-1 rounded-lg bg-[#ece5dd] p-1.5">${bubble('מתי יש מקום?', 'self-start bg-white')}${bubble(k.when.join(' ב-'), 'self-end bg-[#d9fdd3]')}${bubble('מעולה, נקבע', 'self-start bg-white')}</div>`,
   14: () => html`<div class="grid grid-cols-3 gap-1">${[['פנייה', 3], ['שיחה', 2], ['לקוח', 2]].map(([t, n], i) => html`<span key=${t} class="flex w-[30px] flex-col gap-[3px]"><b class="text-center text-[7.5px] leading-none">${t}</b>${Array.from({ length: n }, (_, k) => html`<span key=${k} class=${cx('h-[13px] rounded-[3px] bg-white ring-1', i === 2 ? 'ring-money' : 'ring-line')}><span class=${cx('m-[4px] block h-[3px] rounded-full', i === 2 ? 'bg-money' : 'bg-brand-300')}></span></span>`)}</span>`)}</div>`,
 };
 
@@ -30,7 +30,7 @@ const MINI = {
 const ROW = 170; // ms between two products
 const START = (k) => 250 + k * (4 * ROW + 420);
 export const ALL_MS = START(3);
-export function AllView({ items, onOpen }) {
+export function AllView({ items, kit, onOpen }) {
   const [full, setFull] = useState(matchMedia('(prefers-reduced-motion: reduce)').matches ? 3 : 0);
   useEffect(() => {
     if (full === 3) return;
@@ -48,7 +48,7 @@ export function AllView({ items, onOpen }) {
         const Mini = MINI[x.step];
         return html`<li key=${x.step} class="land-in" style=${{ animationDelay: `${START(k) + i * ROW}ms` }}>
           <button type="button" onClick=${() => onOpen(items.findIndex((b) => b.step === x.step))} class="flex h-full w-full gap-1.5 rounded-2xl p-1 text-start hover:bg-brand-50 cursor-pointer max-md:flex-col md:items-center md:gap-3">
-            <span aria-hidden="true" class="flex h-[72px] md:h-[62px] shrink-0 items-center justify-center overflow-hidden rounded-xl bg-canvas max-md:w-full md:w-[112px]"><${Mini} /></span>
+            <span aria-hidden="true" class="flex h-[72px] md:h-[62px] shrink-0 items-center justify-center overflow-hidden rounded-xl bg-canvas max-md:w-full md:w-[112px]">${Mini(kit)}</span>
             <span class="min-w-0 leading-tight max-md:px-1 max-md:pb-1"><b class="block text-[15.5px] md:text-[17px]">${x.t}</b><span class="text-[13.5px] font-semibold text-muted md:text-[14.5px]">${x.g}</span></span>
           </button>
         </li>`;
