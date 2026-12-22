@@ -11,6 +11,8 @@ import { Button, SharkAvatar } from './components.js';
 import { SHOW, ASK, CLOCK, ADVICE, BEATS, bestAdvice, weakAnswer, questionsOf, nextQuestion, judge, reactOf, verdictOf, firstLines, scriptOf } from './data.js';
 import { Arena, PARTNER_SEAT } from './arena.js';
 import { Duo } from './pitch.js';
+import { Challenge } from './solve.js';
+import { WaCard } from './wa.js';
 import { play, soundOn, setSound } from './sound.js';
 
 const WORD_MS = 330;
@@ -41,13 +43,14 @@ const DOTS = html`<p class="font-display text-[34px] font-black leading-none tra
 
 // The room, the same for both times.
 // stack = on a phone the answer gets the whole width, under the two of them.
-function Room({ arena, clock, on, spotRef, met, hint, stack, duo = 'happy', children }) {
+function Room({ arena, clock, on, spotRef, met, hint, stack, duo = 'happy', below, children }) {
   return html`<div class="mx-auto flex min-h-full max-w-[900px] flex-col justify-center px-3 py-3 md:px-8">
     <div class="mx-auto w-full max-w-[740px]"><${Arena} ...${arena} /></div>
     <section class=${cx('relative z-10 mx-auto w-full max-w-[820px] rounded-3xl bg-white p-3.5 shadow-[0_18px_40px_-22px_rgba(45,62,102,.6)] ring-2 transition-shadow duration-700 md:p-4', met ? 'ring-brand-600' : 'ring-line', clock ? 'mt-4 !pt-7' : 'mt-2.5')}>
       ${clock}
       <div class=${cx('flex min-h-[112px] gap-3.5 md:gap-5 md:items-center', stack ? 'max-md:flex-col max-md:items-stretch' : 'items-center')}><${Duo} on=${on} spotRef=${spotRef} label mood=${duo} /><div class="min-w-0 flex-1">${children}</div></div>
     </section>
+    ${below}
     <div class="mt-2 flex h-8 items-center justify-center gap-2.5 text-[13.5px] font-semibold text-muted"><${SoundButton} />${hint && html`<span>אומרים בקול, בקצב של המילים. לא מקליטים.</span>`}</div>
   </div>`;
 }
@@ -299,7 +302,7 @@ function Splash({ at }) {
 
 // ---------- together ----------
 // past = the finished round: coming back shows how it ended. from: 'decide' = straight to the decisions.
-export function Together({ a, said: before, lines: own, past = null, from = null, hold = false, onAgain, onDone }) {
+export function Together({ a, said: before, lines: own, past = null, from = null, hold = false, wa = false, onWa, onAgain, onDone }) {
   const [said, setSaid] = useState(before);
   const [ask] = useState(() => nextQuestion(a));
   const known = !!before[ask.kind]?.t; // already answered alone
@@ -403,11 +406,16 @@ export function Together({ a, said: before, lines: own, past = null, from = null
     later(3 * 3300 + 900, () => (setSpot(null), setPh('end'), confetti('chapter')));
   };
   const two = v.ins.filter(Boolean).length === 2;
+  const round = { said, lines, game: { ins: v.ins, marks: v.marks, says: v.says } };
   const advice = ADVICE[ask.kind];
   const moods = [0, 1, 2].map((i) => (ph === 'decide' || ph === 'end' ? (marks[i] === 'in' ? 'smile' : spot === i ? 'stern' : 'listen') : mood?.who === i ? mood.mood : ['ask', 'help', 'give'].includes(ph) && ask.who === i ? 'stern' : 'listen'));
   const ideas = weak ? bestAdvice(ask.kind, a, weak.v) : [];
   const helping = ph === 'help' || ph === 'give';
-  return html`<${Room} met on duo=${helping ? 'alert' : 'happy'} hint=${ph === 'line'} stack=${ph === 'ask' || helping}
+  return html`<${Room} met on duo=${helping ? 'alert' : 'happy'}
+    below=${ph === 'end' && html`<div class="mx-auto mt-3 grid w-full max-w-[820px] gap-3 md:grid-cols-2">
+      <${Challenge} a=${a} lines=${lines} game=${round.game} class="ring-2 ring-[#1fa855]/50" />
+      <${WaCard} on=${wa} onOpen=${() => onWa(round)} class="rise" />
+    </div>`} hint=${ph === 'line'} stack=${ph === 'ask' || helping}
     clock=${ph === 'line' && html`<${Clock} left=${clock.left} hurry=${started && clock.left <= 10} waits=${clock.waits} />`}
     arena=${{ moods, speak, spot, marks, doors, lean: ph === 'ask' ? ask.who : null, time: ph === 'line' || ph === 'said' ? clock.plus : null }}>
     ${ph === 'line'
@@ -437,7 +445,7 @@ export function Together({ a, said: before, lines: own, past = null, from = null
             ? html`<div class="flex flex-wrap items-center gap-3">
                 <p class="min-w-0 flex-1 basis-[260px] text-[17px] font-semibold leading-snug md:text-[19px]"><b class="block font-display text-[24px] font-black md:text-[29px]">${two ? 'שניים בפנים!' : 'אחד בפנים!'}</b>${two ? 'לשלישי יש תנאי אחד. נעמוד גם בו.' : 'לשניים האחרים יש תנאי. נעמוד גם בהם.'}</p>
                 ${past && html`<${Button} variant="text" onClick=${onAgain}>להציג שוב<//>`}
-                <${Button} data-go onClick=${() => onDone({ said, lines, game: { ins: v.ins, marks: v.marks, says: v.says } })} class="max-md:w-full">מה צריך בשביל זה?<${Icon} name="arrow-left" size=${20} /><//>
+                <${Button} data-go onClick=${() => onDone(round)} class="max-md:w-full">מה צריך בשביל זה?<${Icon} name="arrow-left" size=${20} /><//>
               </div>`
             : html`<p class="font-display text-[23px] font-black md:text-[27px]">הם מחליטים...</p>`}
   <//>`;

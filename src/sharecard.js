@@ -35,7 +35,8 @@ function wrap(ctx, text, max) {
   return line ? [...out, line] : out;
 }
 
-export const shareText = (count) => `הצגתי את העסק שלי מול 3 כרישים ב-FlowBiz${count ? `, ו-${count} מתוך 3 בפנים` : ', וכמעט שכנעתי אותם'}. כמה יהיו בפנים אצלך?`;
+// With a link, so the friend has where to try. In the system: the signup link of whoever shares.
+export const shareText = (count) => `הצגתי את העסק שלי מול 3 כרישים ב-FlowBiz${count ? `, ו-${count} מתוך 3 בפנים` : ', וכמעט שכנעתי אותם'}. כמה יהיו בפנים אצלך?\n${location.origin}${location.pathname}`;
 
 export async function shareCard({ svgs, ins, name, line }) {
   await document.fonts?.ready;

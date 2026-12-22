@@ -141,7 +141,7 @@ function Consult({ a, said, kind, to, wa, onWa, onUse }) {
 }
 
 // The picture for a friend. On a phone: the share sheet with it. Elsewhere: WhatsApp with the text, and a download.
-function Challenge({ a, lines, game }) {
+export function Challenge({ a, lines, game, class: cls = 'mt-3 ring-1 ring-line' }) {
   const [card, setCard] = useState(null);
   const scene = useRef();
   const count = game.ins.filter(Boolean).length;
@@ -159,12 +159,12 @@ function Challenge({ a, lines, game }) {
     }
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
   };
-  return html`<div class="rise mt-3 flex items-center gap-4 rounded-2xl bg-white p-4 ring-1 ring-line">
+  return html`<div class=${cx('rise relative flex items-center gap-4 rounded-2xl bg-white p-3.5', cls)}>
     <span ref=${scene} class="pointer-events-none absolute h-0 w-0 overflow-hidden opacity-0" aria-hidden="true">${PANEL.map((p, i) => html`<${SharkHead} key=${p.id} id=${p.id} mood=${game.ins[i] ? 'smile' : 'listen'} />`)}</span>
-    <div class="aspect-[4/5] w-[112px] shrink-0 overflow-hidden rounded-xl bg-brand-100">${card && html`<img src=${card.url} alt="הכרטיס לשיתוף" class="pop-in h-full w-full object-cover" />`}</div>
+    <div class="aspect-[4/5] w-[104px] shrink-0 overflow-hidden rounded-xl bg-brand-100">${card && html`<img src=${card.url} alt="הכרטיס לשיתוף" class="pop-in h-full w-full object-cover" />`}</div>
     <div class="flex flex-col items-start gap-2.5">
       <p class="text-[17px] font-bold leading-snug">כמה כרישים יהיו בפנים אצל חבר שלך?</p>
-      <button type="button" onClick=${share} class="inline-flex h-11 items-center gap-2 rounded-xl bg-[#1fa855] px-4 text-[16px] font-bold text-white hover:bg-[#178a45] cursor-pointer"><${Icon} name="send" size=${16} />לשלוח בווצאפ</button>
+      <button type="button" onClick=${share} class="inline-flex h-11 items-center gap-2 rounded-xl bg-[#1fa855] px-4 text-[16px] font-bold text-white hover:bg-[#178a45] cursor-pointer"><${Icon} name="send" size=${16} />לשתף חבר בווצאפ</button>
       ${card && html`<a href=${card.url} download="flowbiz-sharks.png" class="inline-flex items-center gap-1.5 text-[14px] font-bold text-brand-600 hover:underline"><${Icon} name="download" size=${15} />להוריד את התמונה</a>`}
     </div>
   </div>`;
