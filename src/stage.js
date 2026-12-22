@@ -245,7 +245,7 @@ export function Alone({ raw, over = false, from = null, hold = false, onMet, onA
     setMood(null);
     setSpot(PARTNER_SEAT);
     setSeat('up');
-    setSpeak({ who: PARTNER_SEAT, t: won ? 'עם מי שעונה ככה אני רוצה לעבוד.' : 'רגע. אני עובר לצד שלו.' });
+    setSpeak({ who: PARTNER_SEAT, t: won ? 'עם מי שעונה ככה אני רוצה לעבוד.' : 'רגע. אני עובר לצד שלך.' });
     play('nod');
     later(2400, () => {
       setSpeak(null);

@@ -17,7 +17,7 @@ import { Bot } from './bot.js';
 import { DevPanel } from './devnotes.js';
 import { WaDialog } from './wa.js';
 import { bizOf } from './known.js';
-import { CHECKS, STEP5, HOURS, DEMO_RAW, DEMO_PITCH, DEMO_HOW, DEMO_SAID, PITCH_Q, scriptOf, verdictOf, partsOf } from './data.js';
+import { CHECKS, STEP5, HOURS, DEMO_RAW, DEMO_PITCH, DEMO_HOW, DEMO_SAID, PITCH_Q, scriptOf, verdictOf, partsOf, offerOf } from './data.js';
 import { EMBED, IS_PHONE, readView, saveView, writeHandoff, takeHandoff, applyPhoneViewport, ViewToggle, PhonePreview } from './viewswitch.js';
 
 const params = new URLSearchParams(location.search);
@@ -213,7 +213,7 @@ function App({ view: shellView, onViewChange }) {
     }} onNoBiz=${() => go('nobiz')} />`,
     nobiz: () => html`<${NoBiz} onBack=${back} />`,
     alone: () => html`<${Alone} key=${`${nav.sid}${sub}${from}`} raw=${s.raw} over=${!!sub} from=${sub ? null : from} hold=${explain.screen === 'alone'} onMet=${() => set({ met: true })} onAgain=${() => (setFrom(null), set({ met: false, a: s.raw, said: {}, lines: null, game: null }), go('alone', 0, { replace: true }))} onDone=${(r) => (r && set({ ...r, lines: null, game: null }), mark(), go('prep'))} />`,
-    prep: () => html`<${Prep} key=${`${nav.sid}${sub}`} s=${s} sub=${sub} onSub=${(k) => go('prep', k)} set=${set} onDone=${() => (setFrom(null), set({ game: null, a: { ...s.a, how: s.a.how || partsOf(s.a.offer).what || undefined } }), go('together'))} />`,
+    prep: () => html`<${Prep} key=${`${nav.sid}${sub}`} s=${s} sub=${sub} onSub=${(k) => go('prep', k)} set=${set} onDone=${() => (setFrom(null), set({ game: null, a: { ...s.a, how: s.a.how || offerOf({ ...partsOf(s.a.offer), price: '', safe: '' }) || undefined } }), go('together'))} />`,
     together: () => html`<${Together} key=${`${nav.sid}${sub}${from}`} a=${s.a} said=${s.said} lines=${s.lines || {}} past=${sub ? s.game : null} from=${sub ? null : from} hold=${explain.screen === 'together'} onAgain=${() => (setFrom(null), set({ game: null }), go('together', 0, { replace: true }))} onDone=${(r) => (set(r), mark(), go('result'))} />`,
     result: () => html`<${Result} a=${s.a} game=${s.game} onNext=${() => go('today')} />`,
     today: () => html`<${Today} s=${s} to=${s.to} setTo=${(to) => set({ to })} sent=${s.sent} onSent=${() => set({ sent: true })} wa=${s.wa} onWa=${() => setWa(true)} onNext=${() => go('offer')} />`,

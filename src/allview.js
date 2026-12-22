@@ -57,7 +57,7 @@ export function AllView({ items, onOpen }) {
   </div>`;
 }
 
-// The price of all of it, across the whole width. Dates and the add-on are said here, not in the small print.
+// The price of all of it, across the whole width. The dates are said here, not in the small print. The WhatsApp add-on is said at the bot itself (preview.js).
 export function PriceBand({ onPay, onLater }) {
   return html`<section class="rise mt-3 rounded-3xl bg-[#101b3d] px-5 py-3.5 text-white md:px-7" style=${{ animationDelay: `${Math.min(900, ALL_MS)}ms` }}>
     <div class="flex flex-wrap items-center gap-x-7 gap-y-4">
@@ -66,6 +66,6 @@ export function PriceBand({ onPay, onLater }) {
       <div class="max-md:w-full"><button type="button" data-go onClick=${onPay} class="fb-btn fb-btn-primary fb-btn-pencil inline-flex w-full items-center max-md:hidden justify-center gap-2 !px-7 cursor-pointer"><${Icon} name="handshake" size=${22} />להתחיל ב-1 ₪</button>
         <button type="button" onClick=${onLater} class="mt-2 w-full text-center text-[14.5px] font-bold text-white/75 hover:text-white cursor-pointer">לא עכשיו</button></div>
     </div>
-    <p class="mt-2 border-t border-white/15 pt-2 text-[14px] font-semibold text-white/85">היום 1 ₪. ב-${REMINDER} תזכורת ממני, ומ-${FIRST_CHARGE} ${PRICE.month} ₪ לחודש. ביטול בקליק, בכל רגע. חיבור הבוט לווצאפ של הלקוחות הוא תוספת, ${PRICE.bot} ₪ לחודש, רק אם רוצים.</p>
+    <p class="mt-2 border-t border-white/15 pt-2 text-[14px] font-semibold text-white/85">היום 1 ₪. ב-${REMINDER} תזכורת ממני, ומ-${FIRST_CHARGE} ${PRICE.month} ₪ לחודש. ביטול בקליק, בכל רגע.</p>
   </section>`;
 }

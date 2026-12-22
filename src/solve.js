@@ -14,7 +14,7 @@ const bare = (t) => t.replace(/, ואני בפנים\.$/, '.');
 // Who is already in: one short line. Who is not: his condition, and the 4 things that meet it.
 export function Result({ a, game, onNext }) {
   const { ins, says } = game;
-  const why = (n) => (n.who === 2 && !strongOffer(a.offer) ? 'כי הבעיה אמיתית.' : n.yes);
+  const why = (n) => (n.who === 2 && !strongOffer(a) ? 'כי הבעיה אמיתית.' : n.yes);
   const wait = NEEDS.filter((n) => !ins[n.who]);
   const inside = NEEDS.filter((n) => ins[n.who]);
   return html`<div class="mx-auto flex min-h-full max-w-[1000px] flex-col justify-center px-4 py-6 md:px-8">
@@ -79,7 +79,7 @@ export function Today({ s, to, setTo, sent, onSent, wa, onWa, onNext }) {
       <div>
         <div class="mb-4 flex items-center gap-3"><${SharkHead} id="growth" mood="listen" size=${56} /><${Quote}>${conditionOf(a)}<//></div>
         <h1 class="fb-h1 mb-2 text-[30px] leading-tight md:text-[40px]">מתחילים <span class="fb-marker">מאדם אחד.</span></h1>
-        <p class="mb-5 text-[17px] font-semibold leading-snug text-ink-2 md:text-[18px]">הלקוח הבא מגיע הכי מהר דרך מי שכבר מכיר אותך. ההודעה לא מוכרת לו כלום. היא רק שואלת.</p>
+        <p class="mb-5 text-[17px] font-semibold leading-snug text-ink-2 md:text-[18px]">הלקוח הבא מגיע הכי מהר דרך מי שכבר מכיר אותך. ההודעה מספרת שהעסק שלך קיים, ושואלת שאלה אחת.</p>
         <p class="mb-2 text-[16px] font-bold">למי שולחים?</p>
         <div role="radiogroup" class="flex flex-wrap gap-2">${list.map((id) => html`<button key=${id} type="button" role="radio" aria-checked=${kind === id} onClick=${() => (setKind(id), setOwn(null))} class=${cx('min-h-[44px] rounded-xl px-3.5 text-[16px] font-bold cursor-pointer', kind === id ? 'bg-brand-600 text-white' : 'bg-white ring-[1.5px] ring-line hover:ring-brand-600')}>${SEND_TO[id].t}</button>`)}</div>
         <p key=${kind} class="slide-in mt-2 text-[15px] font-semibold text-brand-700">${SEND_TO[kind].why}</p>

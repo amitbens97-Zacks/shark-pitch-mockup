@@ -103,23 +103,32 @@ export const PANEL = [
   { id: 'clients', asks: 'מתי הם מחפשים אותך?', step: 4 },
 ];
 
-// ---------- the offer: what you get, for how much, and what happens if it does not work ----------
+// ---------- the offer: what you get, how many meetings (a service), for how much, and what if it does not work ----------
 export const OFFER_Q = [
-  { id: 'what', q: 'מה מקבלים?', place: 'למשל: 10 פגישות אישיות' },
+  { id: 'what', q: 'מה מקבלים?', place: 'למשל: פגישות אישיות' },
+  { id: 'count', q: 'כמה מפגשים?', place: 'למשל: 10' }, // only for a service that is given in meetings (byMeeting)
   { id: 'price', q: 'בכמה?', place: 'למשל: 2,400' },
   { id: 'safe', q: 'ומה אם זה לא עובד?', place: 'למשל: מחזירים את הכסף' },
 ];
 const SAFE = /אחריות|מחזיר|החזר|לא משלמ|בלי תשלום|בלי לשלם|לא עובד|לא מתאים|עד ש|רק אחרי/;
 const MONEY = /(?:ב-?\s?)?(\d[\d,]{2,6})\s*(?:₪|ש"ח|שח|שקלים|שקל)?/;
+// How many meetings: "12 אימונים", "עשר פגישות", "מפגש אחד", "פעמיים בשבוע". Without it a service is too general (Amit 22.12).
+const MEET = '(?:אימונ|אימון|פגיש|מפגש|שיעור|טיפול|שיחות|שיחה|סדנא|סדנה)[א-ת]*';
+const NUM = '(?:\\d{1,3}|שני|שתי|שלוש|שלושה|ארבע|ארבעה|חמש|חמישה|שש|שישה|שבע|שבעה|שמונה|תשע|תשעה|עשר|עשרה)';
+const COUNT = new RegExp(`(?:^|\\s)(${NUM}) (?=${MEET})|${MEET} (?:אחד|אחת)(?=\\s|[,.]|$)|(?:פעם|פעמיים|פעמים) בשבוע`);
+// Things, and work that is not given in meetings: there the number of meetings says nothing.
+const NO_MEET = /מוצר|חנות|עוג|אפי|תכשיט|נרות|בגד|אופנה|רהיט|פרח|סבון|צילום|צלמ|עיצוב|בניית|אתרים|שיפוצ|תרגום|קייטרינג|הפקת|מכירת/;
+export const byMeeting = (a) => !NO_MEET.test(a?.field || '');
 // The first thing that is missing, or null: a really good offer.
-export function offerGap(t) {
+export function offerGap(t, a) {
   t = clean(t);
-  if (t.split(/\s+/).filter(Boolean).length < 2) return 'what';
+  if (/^\S+$/.test(t)) return 'what';
+  if (byMeeting(a) && !COUNT.test(t)) return 'count';
   if (!MONEY.test(t)) return 'price';
   return SAFE.test(t) ? null : 'safe';
 }
-export const strongOffer = (t) => !offerGap(t);
-// The answer from the questions, split into the three fields of the prep, and back into one sentence.
+export const strongOffer = (a) => !offerGap(a.offer, a);
+// The answer from the questions, split into the fields of the prep, and back into one sentence.
 export function partsOf(t) {
   const all = clean(t).split(/\.\s+/);
   const k = Math.max(0, all.findIndex((x) => MONEY.test(x) && !SAFE.test(x))); // the price can come in a later sentence
@@ -129,18 +138,36 @@ export function partsOf(t) {
     [first, rest] = [first.slice(0, end), [first.slice(end).replace(/^[,.\s]+/, ''), ...rest].filter(Boolean)];
   }
   const safe = rest.join('. ') || (SAFE.test(first) && !MONEY.test(first) ? first : '');
-  return { what: clean(first === safe ? '' : first.replace(MONEY, '')).replace(/[,\s]+$/, ''), price: (first.match(MONEY)?.[1] || '').replace(/,+$/, ''), safe };
+  const what = clean(first === safe ? '' : first.replace(MONEY, '')).replace(/[,\s]+$/, '');
+  const n = what.match(COUNT);
+  // "12 אימונים אישיים" → 12 + "אימונים אישיים". "ליווי, 12 מפגשים" → "ליווי" + 12. Anything else stays as he wrote it.
+  const own = n?.[1] && (n.index === 0 ? what.slice(n[0].length) : what.replace(new RegExp(`,? ${n[1]} מפגשים$`), ''));
+  return { what: clean(own || what), count: n?.[1] || '', price: (first.match(MONEY)?.[1] || '').replace(/,+$/, ''), safe };
 }
-export const offerOf = ({ what, price, safe }) => [`${clean(what)}${clean(price) ? ` ב-${clean(price).replace(/\s*(₪|ש"ח|שח|שקלים|שקל)$/, '')} ₪` : ''}`, clean(safe)].filter(Boolean).join('. ');
+const withCount = (what, count) => {
+  [what, count] = [clean(what), clean(count)];
+  if (!what || !count) return what;
+  const has = what.match(COUNT);
+  if (has) return has[1] ? what.replace(has[1], count) : what;
+  return new RegExp(`^(?:אימונים|פגישות|מפגשים|שיעורים|טיפולים|שיחות|סדנאות)(?=\\s|$)`).test(what) && count !== '1' ? `${count} ${what}` : `${what}, ${count === '1' ? 'מפגש אחד' : `${count} מפגשים`}`;
+};
+export const offerOf = ({ what, count, price, safe }) => [`${withCount(what, count)}${clean(price) ? ` ב-${clean(price).replace(/\s*(₪|ש"ח|שח|שקלים|שקל)$/, '')} ₪` : ''}`, clean(safe)].filter(Boolean).join('. ');
 const train = (a) => /כושר|פילאטיס|יוגה|אימונ|מתאמנ/.test(a.field || '');
 export const offerIdeas = (a) => {
   const [many, one] = train(a) ? ['אימונים אישיים', 'האימון הראשון'] : ['פגישות אישיות', 'הפגישה הראשונה'];
   const him = train(a);
   return {
-    what: [`${isDemoField(a) ? 12 : 10} ${many}`, 'תהליך של 3 חודשים'],
+    what: [many, 'ליווי אישי'],
+    count: [['8', '8, חודשיים'], ['12', '12, שלושה חודשים']], // once a week
     price: [],
-    safe: [`${one} לא ${him ? 'מתאים' : 'מתאימה'}? מחזירים את כל הכסף`, `משלמים רק אחרי ${one}`],
+    safe: byMeeting(a) ? [`${one} לא ${him ? 'מתאים' : 'מתאימה'}? מחזירים את כל הכסף`, `משלמים רק אחרי ${one}`] : ['לא אהבת? מחזירים את כל הכסף', 'משלמים רק אחרי שמקבלים'],
   };
+};
+export const countQ = (a) => (train(a) ? 'כמה אימונים?' : 'כמה מפגשים?');
+// What it comes to for one meeting: easy to say, and easy to compare.
+export const eachOf = (a, { count, price }) => {
+  const [n, sum] = [Number(count), Number(String(price).replace(/\D/g, ''))];
+  return n > 1 && sum > n ? `יוצא ${Math.round(sum / n).toLocaleString('en-US')} ₪ ל${train(a) ? 'אימון' : 'מפגש'}. ` : '';
 };
 export const PRICE_NOTE = (a) => (isDemoField(a) ? 'מחיר שוק לתוכנית כזאת: 1,800-3,900 ₪. את המחיר קובע אתה.' : 'מספר שנוח לך להגיד בקול. בשלב 3 נבדוק אותו מול השוק.');
 
@@ -152,26 +179,31 @@ const NEXT = (raw) =>
     ? { who: 1, kind: 'think', ask: 'אני הלקוח, ואני אומר: "אני אחשוב על זה". מה עונים לי?' }
     : { who: 1, kind: 'where', ask: raw.today === 'start' ? 'ומאיפה יגיע הלקוח הראשון?' : 'נניח שהשתכנעתי. איך הייתי מגיע אליך?' };
 export function questionsOf(raw) {
-  const gap = offerGap(raw.offer);
+  const gap = offerGap(raw.offer, raw);
+  const priced = MONEY.test(raw.offer || '');
   return [
     sharpen('who', raw.who, raw) && { who: 0, kind: 'who', ask: `"${clean(raw.who)}" זה רחב מדי. מי זה, בדיוק?` },
-    gap && { who: 2, kind: 'offer', ask: gap === 'safe' ? 'ואם אני משלמת, וזה לא עובד?' : `"${clean(raw.offer)}" זה עוד לא הצעה. מה מקבלים, ובכמה?` },
+    gap && { who: 2, kind: 'offer', ask: gap === 'safe' ? 'ואם אני משלמת, וזה לא עובד?' : gap === 'price' ? 'ובכמה זה?' : `"${clean(raw.offer)}" זה עוד כללי. ${byMeeting(raw) ? (priced ? 'כמה מפגשים מקבלים?' : 'כמה מפגשים, ובכמה?') : 'מה מקבלים, ובכמה?'}` },
     NEXT(raw),
   ].filter(Boolean);
 }
 export const nextQuestion = NEXT;
 // ok = it landed (v = what is kept). Otherwise say = the reaction: after the first try it also helps, by asking smaller.
-function addUp(old, v) {
+function addUp(old, v, a) {
   if (!v) return old;
+  if (byMeeting(a) && clean(old) && !COUNT.test(old) && /^\d{1,2}$/.test(v)) return offerOf({ ...partsOf(old), count: v });
+  const rest = v.replace(MONEY, '').replace(/המחיר|מחיר|עולה|רק/g, '');
+  const bare = new RegExp(`^\\s*${NUM} ${MEET}[\\s,.]*$`).test(rest); // "12 מפגשים ב-2,700": a number, not a new offer
+  if (bare && partsOf(old).what) return offerOf({ ...partsOf(old), count: rest.match(COUNT)[1], price: v.match(MONEY)?.[1] || partsOf(old).price });
   const names = /[א-ת]{3}/.test(v.split(MONEY)[0].replace(/המחיר|מחיר|עולה|רק/g, '')); // says what you get, not only how much
   if (!MONEY.test(v)) {
     const was = partsOf(old);
     if (SAFE.test(v)) return offerOf({ ...was, safe: v });
-    return offerGap(old) === 'safe' || /לא יודע|אין לי/.test(v) || v.split(/\s+/).length < 2 ? old : offerOf({ ...was, what: v });
+    return offerGap(old, a) === 'safe' || /לא יודע|אין לי/.test(v) || v.split(/\s+/).length < 2 ? old : offerOf({ ...was, what: v });
   }
   if (names) return SAFE.test(old) && !SAFE.test(v) ? `${v}. ${partsOf(old).safe}` : v;
   const p = partsOf(old);
-  return offerOf({ what: p.what, price: v.match(MONEY)[1], safe: SAFE.test(v) ? clean(v.replace(MONEY, '')).replace(/^[.,\s]+/, '') : p.safe });
+  return offerOf({ ...p, price: v.match(MONEY)[1], safe: SAFE.test(v) ? clean(v.replace(MONEY, '')).replace(/^[.,\s]+/, '') : p.safe });
 }
 export function judge(kind, v, a, second) {
   v = clean(v);
@@ -181,10 +213,10 @@ export function judge(kind, v, a, second) {
   }
   if (kind === 'offer') {
     // The tries add up: first the price, and then what happens if it does not work.
-    const whole = addUp(a.offer, v);
-    const gap = offerGap(whole);
+    const whole = addUp(a.offer, v, a);
+    const gap = offerGap(whole, a);
     if (!gap) return { ok: true, v: whole, say: 'על זה כבר קשה לי להגיד לא.' };
-    return { v: whole, say: second ? 'ככה עוד קל לי להגיד לא.' : !v ? 'אני מחכה. מה מקבלים, ובכמה?' : gap === 'safe' ? 'ואם זה לא עובד, מה קורה?' : gap === 'price' ? 'לא שמעתי מחיר. בכמה זה?' : 'לא הבנתי מה מקבלים.' };
+    return { v: whole, say: second ? 'ככה עוד קל לי להגיד לא.' : !v ? `אני מחכה. ${byMeeting(a) ? 'כמה מפגשים, ובכמה?' : 'מה מקבלים, ובכמה?'}` : gap === 'safe' ? 'ואם זה לא עובד, מה קורה?' : gap === 'count' ? 'עדיין כללי. כמה מפגשים זה?' : gap === 'price' ? 'לא שמעתי מחיר. בכמה זה?' : 'לא הבנתי מה מקבלים.' };
   }
   if (v.split(/\s+/).length >= 3) return { ok: true, v, say: kind === 'where' ? 'סוף סוף מקום אחד, וברור.' : 'על זה כבר הייתי צריך לענות.' };
   return { say: second ? (kind === 'where' ? 'אז איך אמצא אותך?' : 'ככה הלקוח הולך הביתה.') : kind === 'where' ? 'תגיד לי מקום אחד. איפה בדיוק?' : 'במשפט אחד. מה שואלים אותו?' };
@@ -205,7 +237,7 @@ export const DEMO_SAID = { where: { t: 'קבוצות הווצאפ של ההור�
 // The other ones have a condition, and every condition is something the system builds (NEEDS, same who).
 export function verdictOf(a) {
   const broad = !!sharpen('who', a.who, a);
-  const strong = strongOffer(a.offer);
+  const strong = strongOffer(a);
   const ins = [!broad, false, broad || strong];
   const says = [
     ins[0] ? 'עכשיו אני יודע בדיוק למי זה. אני בפנים.' : 'תדייק למי זה, ואני בפנים.',
@@ -234,16 +266,22 @@ export const SEND_TO = {
 };
 export const sendList = (a) => ({ think: ['think', 'friend', 'past'], start: ['friend', 'direct'] })[a.today] || ['friend', 'past', 'direct'];
 // tone: '' | 'short' | 'warm'
+const PERSON = /^(אני )?(מאמנ|מאמן|מטפל|יועצ|יועץ|מלוו|מורה|צלמ|צלם|מעצב|קוסמטיקאי|נטורופת|תזונאי|מדריכ|מדריך|עורכ|עורך)/; // a field answered with a profession
 export function messageOf(a, to, kind, tone = '') {
   const n = clean(to) || '___';
-  const hi = tone === 'short' ? `היי ${n}, שאלה קצרה.` : tone === 'warm' ? `היי ${n}, חשבתי עליך היום. מה שלומך?` : `היי ${n}, מה שלומך?`;
+  const hi = tone === 'warm' ? `היי ${n}, מה שלומך? יש לי משהו לספר לך.` : `היי ${n}, מה שלומך?`;
+  // The business comes first: it exists, and it has something to sell (Amit 22.12).
+  const biz = PERSON.test(clean(a.field)) ? `הקמתי עסק חדש. אני ${clean(a.field).replace(/^אני /, '')}` : `הקמתי עסק חדש ל${clean(a.field)}`;
+  const p = partsOf(a.offer);
+  const thing = withCount(p.what, byMeeting(a) ? p.count : '') || clean(a.field);
+  const you = 'וישר חשבתי עליך.';
   const pain = sayOfPain(a.pain) || `אני רוצה לעזור ל${clean(a.who).replace(/^ל(?=כל |כולם)/, '')}, עם דבר אחד: ${clean(a.pain)}.`;
   const help = sayOfPain(a.pain) ? ' אני רוצה לעזור בדיוק להם.' : '';
-  if (kind === 'think') return tone === 'short' ? `היי ${n}, נשארה לך שאלה פתוחה מהשיחה שלנו? אענה כאן, בלי לחץ.` : `${hi}\nחשבתי על השיחה שלנו. כשאומרים "אני אחשוב על זה", בדרך כלל נשארה שאלה אחת פתוחה.\nמה השאלה שלך? אענה כאן, בלי לחץ.`;
-  if (tone === 'short') return `${hi}\n${pain}\n${kind === 'direct' ? 'זה מוכר לך?' : 'עולה לך מישהו כזה לראש?'}`;
-  if (kind === 'past') return `${hi} איך הולך מאז שעבדנו ביחד?\nרציתי להתייעץ איתך. ${pain}${help}\nעולה לך מישהו כזה לראש? גם שם אחד עוזר לי.`;
-  if (kind === 'direct') return `${hi}\n${pain} זה מוכר לך?\nאם כן, אשמח להקשיב 10 דקות ולהגיד מה הייתי עושה במקומך. ואם לא, הכול טוב.`;
-  return `${hi}\n${pain}${help}\nעולה לך מישהו כזה לראש? גם שם אחד עוזר לי.`;
+  if (kind === 'think') return tone === 'short' ? `היי ${n}, מאז השיחה שלנו דייקתי את ההצעה: ${thing}.\nנשארה לך שאלה פתוחה מהשיחה שלנו? אענה כאן, בלי לחץ.` : `${hi}\nמאז השיחה שלנו דייקתי את ההצעה: ${thing}, ${you}\nכשאומרים "אני אחשוב על זה", בדרך כלל נשארה שאלה אחת פתוחה. מה השאלה שלך? אענה כאן, בלי לחץ.`;
+  if (tone === 'short') return `היי ${n}, ${kind === 'past' ? `פתחתי משהו חדש: ${thing}` : biz}, ${you}\n${pain}\n${kind === 'direct' ? 'זה מוכר לך?' : 'עולה לך מישהו כזה לראש?'}`;
+  if (kind === 'past') return `${hi} איך הולך מאז שעבדנו ביחד?\nפתחתי משהו חדש: ${thing}, ${you}\n${pain}${help}\nעולה לך מישהו כזה לראש? גם שם אחד עוזר לי.`;
+  if (kind === 'direct') return `${hi}\n${biz}, ${you}\n${pain} זה מוכר לך?\nאם כן, אשמח להקשיב 10 דקות ולהגיד מה הייתי עושה במקומך. ואם לא, הכול טוב.`;
+  return `${hi}\n${biz}, ${you}\n${pain}${help}\nעולה לך מישהו כזה לראש? גם שם אחד עוזר לי.`;
 }
 // "להתייעץ עם הכריש": tone = he offers another wording, otherwise an answer.
 export const CONSULT = (a, said) => [
@@ -261,7 +299,7 @@ export const SHOW = { alone: ['hi', 'who', 'offer', 'why'], together: ['open', '
 export function reactOf(round, id, a) {
   if (round === 'alone') return { hi: { who: 2, t: 'נעים מאוד.' }, who: { who: 0, t: 'אני רושם.', mood: 'doubt' }, offer: { who: 2, t: 'אוקיי.', mood: 'doubt' }, why: { who: 1, t: 'שמענו.' } }[id];
   const broad = sharpen('who', a.who, a);
-  const strong = strongOffer(a.offer);
+  const strong = strongOffer(a);
   return {
     open: { who: 2, t: 'עכשיו אני מבינה על מה משלמים.', time: 15 },
     what: broad ? { who: 0, t: 'עדיין רחב לי.', mood: 'doubt' } : { who: 0, t: 'ככה מציגים עסק.', time: 15 },
@@ -288,7 +326,7 @@ export const PREP_ASK = {
   offer: () => [
     { q: 'איך קובעים מחיר?', bot: 'חושבים כמה שווה ללקוח שהבעיה תיגמר, ולא כמה שעות זה לוקח. ואז אומרים את המספר בקול. אם הקול רועד, מתאמנים.' },
     { q: 'קשה לי להבטיח', bot: 'לא מבטיחים תוצאה. מבטיחים רק מה שתלוי בך. למשל את המפגש הראשון.' },
-    { q: 'מה הכי משכנע?', bot: 'השורה השלישית. היא מורידה מהלקוח את הסיכון, ומעט עסקים אומרים אותה.' },
+    { q: 'מה הכי משכנע?', bot: 'השורה האחרונה. היא מורידה מהלקוח את הסיכון, ומעט עסקים אומרים אותה.' },
   ],
 };
 

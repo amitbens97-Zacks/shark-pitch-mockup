@@ -1,12 +1,12 @@
 // Getting ready, only the two of them, away from the sharks (Amit 22.12). Three parts:
 //   0 who    why a precise audience matters → a direction HE picks (or writes) → what hurts there → his sentence
-//   1 offer  the three things a customer asks, in his words
+//   1 offer  what a customer asks before he says yes (what, how many meetings, how much, what if not), in his words
 //   2 ready  before and after, every line open → back in, together
 // The rule of this screen: the partner is a smart partner, not a ghostwriter. He explains, brings options and
 // answers questions. The visitor picks, adds what only he knows, and approves. Nothing moves on without him.
 import { html, useState, useEffect, useRef, Icon, cx } from './lib.js';
 import { Button, SharkAvatar, InlineEdit } from './components.js';
-import { BEATS, OFFER_Q, PREP_ASK, PRICE_NOTE, partsOf, offerOf, offerGap, offerIdeas, firstLines, scriptOf } from './data.js';
+import { BEATS, OFFER_Q, PREP_ASK, PRICE_NOTE, byMeeting, countQ, eachOf, partsOf, offerOf, offerGap, offerIdeas, firstLines, scriptOf } from './data.js';
 import { ideasFor, sharpen } from './ideas.js';
 import { Duo } from './pitch.js';
 
@@ -54,7 +54,7 @@ const Options = ({ list, onPick }) => html`<div class="grid gap-2 md:grid-cols-3
 // ---------- 0: who is it for ----------
 const post = (a, who) => `${a.field} ל${String(who).replace(/^ל(?=כל |כולם)/, '')}`;
 function Why({ a, sharp }) {
-  const row = (t, stop) => html`<div class=${cx('flex items-center gap-3 rounded-xl px-3.5 py-2.5', stop ? 'bg-brand-50 ring-2 ring-brand-600' : 'bg-canvas ring-1 ring-line')}><span class="min-w-0 flex-1"><b class=${cx('block text-[17px] leading-snug', !stop && 'text-ink-2')}>${nb(t)}</b><span class=${cx('text-[15px] font-bold', stop ? 'text-brand-700' : 'text-muted')}>${stop ? '"רגע, זה בדיוק אצלנו."' : 'ממשיכים לגלול.'}</span></span><${Icon} name=${stop ? 'hand' : 'arrow-down'} size=${22} class=${stop ? 'text-brand-600' : 'text-faint'} /></div>`;
+  const row = (t, stop) => html`<div class=${cx('flex items-center gap-3 rounded-xl px-3.5 py-2.5', stop ? 'bg-brand-50 ring-2 ring-brand-600' : 'bg-canvas ring-1 ring-line')}><span class="min-w-0 flex-1"><b class=${cx('block text-[17px] leading-snug', !stop && 'text-ink-2')}>${nb(t)}</b><span class=${cx('text-[15px] font-bold', stop ? 'text-brand-700' : 'text-muted')}>${stop ? '"רגע, זה בדיוק אנחנו!"' : 'ממשיכים לגלול.'}</span></span><${Icon} name=${stop ? 'hand' : 'arrow-down'} size=${22} class=${stop ? 'text-brand-600' : 'text-faint'} /></div>`;
   return html`<div class="mt-2.5 space-y-2">${row(post(a, a.who))}${row(post(a, sharp), true)}</div>`;
 }
 function Who({ raw, a, set, onNext }) {
@@ -110,26 +110,28 @@ function Who({ raw, a, set, onNext }) {
 }
 
 // ---------- 1: the offer ----------
-const MISS = { what: 'חסר מה מקבלים. בלי זה קשה להם להגיד כן.', price: 'אפשר להיכנס גם ככה, אבל הם ישאלו על המחיר.', safe: 'אפשר להיכנס גם ככה. השורה השלישית היא זו שמכניסה עוד כריש.' };
+const MISS = { what: 'חסר מה מקבלים. בלי זה קשה להם להגיד כן.', count: 'אפשר להיכנס גם ככה, אבל זה עדיין כללי. מספר ברור קל יותר לקנות.', price: 'אפשר להיכנס גם ככה, אבל הם ישאלו על המחיר.', safe: 'אפשר להיכנס גם ככה. השורה האחרונה היא זו שמכניסה עוד כריש.' };
+const short = (q) => q.id === 'price' || q.id === 'count';
 function Offer({ raw, a, stuck, set, onNext }) {
   const [p, setP] = useState(() => partsOf(a.offer));
   const ideas = offerIdeas(a);
+  const fields = OFFER_Q.filter((q) => q.id !== 'count' || byMeeting(a));
   const text = offerOf(p);
-  const gap = !p.what.trim() ? 'what' : !p.price.trim() ? 'price' : offerGap(text);
-  const strong0 = useRef(!offerGap(a.offer)).current;
+  const gap = !p.what.trim() ? 'what' : byMeeting(a) && !p.count.trim() ? 'count' : !p.price.trim() ? 'price' : !p.safe.trim() ? 'safe' : null;
+  const strong0 = useRef(!offerGap(a.offer, a)).current;
   const talk = useTalk([
     { bot: strong0 ? 'ההצעה שלך כבר עונה על הכול. רק לוודא שזה נשמע כמוך.' : stuck === 'offer' ? `כאן נתקעת מולם. כתבת "${raw.offer}", ונשארו להם שאלות.` : `ישבתי איתם, ואני יודע מה הם שואלים אחרי זה: "ומה מקבלים?". כתבת "${raw.offer}".` },
-    ...(strong0 ? [] : [{ bot: 'לקוח רוצה לדעת 3 דברים לפני שהוא אומר כן. את התשובות יש רק לך:' }]),
+    ...(strong0 ? [] : [{ bot: `לקוח רוצה לדעת ${fields.length} דברים לפני שהוא אומר כן. את התשובות יש רק לך:` }]),
   ]);
   return html`<div class="space-y-3">
     <${Log} talk=${talk} />
     <div class="rise space-y-3.5 rounded-3xl bg-white p-4 ring-2 ring-brand-300 md:p-5">
-      ${OFFER_Q.map((q) => {
+      ${fields.map((q) => {
         const ok = !!p[q.id].trim();
         return html`<div key=${q.id} class="grid items-start gap-x-4 gap-y-1.5 md:grid-cols-[190px_1fr]">
-          <label for=${`of-${q.id}`} class="flex items-center gap-2 text-[17px] font-bold md:pt-2.5"><span class=${cx('grid h-6 w-6 shrink-0 place-items-center rounded-full', ok ? 'bg-brand-600 text-white' : 'bg-canvas text-transparent ring-1 ring-line')}><${Icon} name="check" size=${15} /></span>${q.q}</label>
-          <div class="min-w-0"><input id=${`of-${q.id}`} inputmode=${q.id === 'price' ? 'numeric' : undefined} value=${p[q.id]} onInput=${(e) => setP({ ...p, [q.id]: e.target.value })} placeholder=${q.place} class=${cx('h-[48px] rounded-xl border-2 border-line bg-white px-3.5 text-[17px] focus:border-brand-600 focus:outline-none', q.id === 'price' ? 'w-[170px]' : 'w-full')} />
-            ${q.id === 'price' ? html`<span class="mt-1 block text-[14.5px] text-muted">${PRICE_NOTE(a)}</span>` : !ok && html`<span class="mt-1.5 flex flex-wrap items-center gap-2"><span class="text-[14px] font-bold text-muted">רעיון ממני:</span>${ideas[q.id].map((t) => html`<button key=${t} type="button" onClick=${() => setP({ ...p, [q.id]: t })} class=${chip}>${t}</button>`)}</span>`}
+          <label for=${`of-${q.id}`} class="flex items-center gap-2 text-[17px] font-bold md:pt-2.5"><span class=${cx('grid h-6 w-6 shrink-0 place-items-center rounded-full', ok ? 'bg-brand-600 text-white' : 'bg-canvas text-transparent ring-1 ring-line')}><${Icon} name="check" size=${15} /></span>${q.id === 'count' ? countQ(a) : q.q}</label>
+          <div class="min-w-0"><input id=${`of-${q.id}`} inputmode=${short(q) ? 'numeric' : undefined} value=${p[q.id]} onInput=${(e) => (({ value }) => setP((x) => ({ ...x, [q.id]: value })))(e.target)} placeholder=${q.place} class=${cx('h-[48px] rounded-xl border-2 border-line bg-white px-3.5 text-[17px] focus:border-brand-600 focus:outline-none', short(q) ? 'w-[170px]' : 'w-full')} />
+            ${q.id === 'price' ? html`<span class="mt-1 block text-[14.5px] text-muted">${eachOf(a, p) && html`<b class="text-brand-700">${eachOf(a, p)}</b>`}${PRICE_NOTE(a)}</span>` : !ok && html`<span class="mt-1.5 flex flex-wrap items-center gap-2"><span class="text-[14px] font-bold text-muted">${q.id === 'count' ? 'אם נפגשים פעם בשבוע:' : 'רעיון ממני:'}</span>${ideas[q.id].map((x) => [x].flat()).map(([t, label = t]) => html`<button key=${t} type="button" onClick=${() => setP((x) => ({ ...x, [q.id]: t }))} class=${chip}>${label}</button>`)}</span>`}
           </div>
         </div>`;
       })}
