@@ -1,5 +1,5 @@
 // The studio and the sharks: our own characters, drawn in code. No names. Four sit at the table: three judge, and
-// the fourth is the partner. He gets up, and his chair stays empty from then on.
+// the fourth is the partner. When he leaves, the lights go out, and his chair is gone when they are back.
 // Light on purpose: no SVG filters; only transforms and opacity move. The room is in studio.js.
 //   mood: listen | doubt | smile | wow | stern   talk: the mouth moves   look: where the eyes go (-1..1)
 import { html, useState, useEffect, Icon, cx } from './lib.js';
@@ -44,9 +44,8 @@ const BROW = { listen: [0, 0, 0], doubt: [-9, 0, 10], smile: [-5, -5, 0], wow: [
 // His surfboard: the yellow pencil from the partner's icon, leaning on the chair.
 const PencilBoard = () => html`<g transform="rotate(7 222 180)" stroke=${INK} stroke-width="3" stroke-linejoin="round"><path d="M211 62 L222 34 L233 62 Z" fill="#f1d9b5" /><path d="M218 45 L222 34 L226 45 Z" fill=${INK} /><rect x="211" y="62" width="22" height="206" fill="#f4c542" /><path d="M218 64 V266 M226 64 V266" stroke="#d9a21f" stroke-width="2.4" /><rect x="211" y="262" width="22" height="13" fill="#c3cbdb" /><path d="M211 275 H233 V286 Q233 292 227 292 H217 Q211 292 211 286 Z" fill="#8fb3ef" /></g>`;
 
-export const EmptyChair = () => html`<svg viewBox="0 0 240 306" class="block h-auto w-full overflow-visible" aria-hidden="true"><ellipse cx="120" cy="296" rx="96" ry="9" fill="#0a1024" opacity=".35" /><${Chair} /><${Arm} x=${16} /><${Arm} x=${182} /></svg>`;
 // Only the head, for a quote beside it.
-export const SharkHead = ({ id, mood, size = 72, talk }) => html`<span class="block shrink-0 overflow-hidden rounded-full bg-[#2d68cc] ring-2 ring-white" style=${{ width: `${size}px`, height: `${size}px` }}><${PanelShark} id=${id} mood=${mood} talk=${talk} box="38 -16 164 200" /></span>`;
+export const SharkHead = ({ id, mood, size = 72, talk }) => html`<span class="block shrink-0 overflow-hidden rounded-full bg-[#2d68cc] ring-2 ring-white" style=${{ width: `${size}px`, height: `${size}px` }}><${PanelShark} id=${id} mood=${mood} talk=${talk} box=${id === 'partner' ? '32 6 176 176' : '38 -16 164 200'} /></span>`;
 
 export function PanelShark({ id, mood = 'listen', talk = false, look = [0, 0], delay = 0, box = '0 0 240 306' }) {
   const c = LOOK[id];
@@ -102,12 +101,12 @@ export function PanelShark({ id, mood = 'listen', talk = false, look = [0, 0], d
   </svg>`;
 }
 
-// meters[i] 0-100, spot: only this shark is lit, lean: this shark moves in on you (a question),
-// marks[i]: 'in' | 'wait' (the third one's condition) | 'no', doors: the entrance, time: {who, n, k} = this shark just added n seconds.
-// seat = the partner's place (index 3, on the right): 'on' | 'up' (getting up) | 'empty' | null (three only).
+// spot: only this shark is lit, lean: this shark moves in on you (a question),
+// marks[i]: 'in' | 'wait' (he has a condition), dark: the lights go out (the partner leaves the table in the dark), doors: the entrance, time: {who, n, k} = this shark just added n seconds.
+// seat = the partner's place (index 3, on the right): 'on' | 'up' (standing) | null: he left, and his chair is gone.
 export const PARTNER_SEAT = 3;
-const MARK = { in: ['אני בפנים!', 'bg-gold text-[#111a35]'], wait: ['מחכה ללקוח', 'bg-white text-[#111a35]'], no: ['עוד לא', 'bg-white text-muted'] };
-export function Arena({ moods = [], meters = null, speak = null, spot = null, marks = [], doors = false, gain = null, time = null, lean = null, seat = null, seatMood = 'listen', seatRef, class: cls = '' }) {
+const MARK = { in: ['אני בפנים!', 'bg-gold text-[#111a35]'], wait: ['תנאי אחד', 'bg-white text-[#111a35]'] };
+export function Arena({ moods = [], speak = null, spot = null, marks = [], doors = false, time = null, lean = null, seat = null, seatMood = 'listen', dark = false, class: cls = '' }) {
   const talking = speak?.who;
   // The mouth moves about as long as the line takes to say.
   const [mouth, setMouth] = useState(false);
@@ -117,43 +116,40 @@ export function Arena({ moods = [], meters = null, speak = null, spot = null, ma
     const id = setTimeout(() => setMouth(false), Math.min(2600, 500 + speak.t.length * 45));
     return () => clearTimeout(id);
   }, [speak?.t]);
-  // The room: warmer as they get interested; a big shark shoots past when an answer lands or one gets in.
+  // The room: warmer as they get interested; a big shark shoots past when one gets in.
   const ins = marks.filter((x) => x === 'in').length;
-  const heat = marks.length ? ins * 40 : meters ? meters.reduce((s, x) => s + x, 0) / 3 - 20 : 0;
-  const dash = ins ? `in${ins}` : gain && gain.n >= 14 ? gain.k : null;
-  // Columns, right to left: the partner's chair, then the three. His empty chair is narrower.
-  const small = seat === 'empty' ? 0.62 : 1;
-  const total = 3 + (seat ? small : 0);
-  const center = (w) => (100 * (w === PARTNER_SEAT ? small / 2 : (seat ? small : 0) + w + 0.5)) / total;
+  const heat = ins * 40;
+  const dash = ins ? `in${ins}` : null;
+  // Columns, right to left: the partner's chair, then the three.
+  const total = seat ? 4 : 3;
+  const center = (w) => (100 * (w === PARTNER_SEAT ? 0.5 : total - 3 + w + 0.5)) / total;
   const at = speak ? center(speak.who) : 0;
   const side = at < 49 ? 'start' : at > 51 ? 'end' : 'mid';
   return html`<div class=${cx('relative isolate w-full overflow-hidden rounded-[26px] bg-[#101b3d] ring-[3px] ring-ink', cls)}>
     <${Studio} heat=${Math.max(0, heat)} dash=${dash} />
-    <div class=${cx('relative mx-auto flex flex-col justify-end px-2 pb-3.5 pt-[78px] md:px-5 md:pt-[70px]', seat ? 'max-w-[700px]' : 'max-w-[620px]')}>
+    <div class=${cx('relative mx-auto flex flex-col justify-end px-2 pb-3.5 pt-[78px] md:px-5 md:pt-[70px]', seat ? 'max-w-[700px]' : 'max-w-[560px]')}>
       ${speak && html`<div class="absolute inset-x-2 top-2 z-10 h-[64px] md:inset-x-5 md:top-2.5 md:h-[58px]">
         <div key=${speak.t} class=${cx('pop-in flex h-full items-end', side === 'mid' ? 'justify-center' : side === 'end' && 'justify-end')} style=${side === 'start' ? { paddingInlineStart: `calc(${at}% - 38px)` } : side === 'end' ? { paddingInlineEnd: `calc(${100 - at}% - 38px)` } : {}}>
           <p role="status" class="min-w-[76px] rounded-2xl bg-white px-4 py-2 text-center font-display text-[15.5px] font-bold leading-snug text-ink shadow-lg md:text-[18px]">${speak.t}</p>
           <span class="absolute -bottom-1.5 h-4 w-4 rotate-45 bg-white" style=${{ insetInlineStart: `calc(${at}% - 8px)` }}></span>
         </div>
       </div>`}
-      <div class="grid items-end gap-1 md:gap-3" style=${{ gridTemplateColumns: seat ? `${small}fr 1fr 1fr 1fr` : '1fr 1fr 1fr' }}>
-        ${seat && html`<div ref=${seatRef} class=${cx('relative transition-opacity duration-500', seat === 'empty' && 'opacity-80', spot !== null && spot !== PARTNER_SEAT && 'opacity-60')}>
-          ${seat === 'empty' ? html`<${EmptyChair} />` : html`<div class=${cx('transition-transform duration-500', seat === 'up' && '-translate-y-3 scale-[1.06]')} style=${{ transformOrigin: '50% 100%' }}><${PanelShark} id="partner" mood=${seat === 'up' ? 'smile' : seatMood} talk=${mouth && talking === PARTNER_SEAT} look=${talking != null && talking !== PARTNER_SEAT ? [-1, 0] : [0, 0.6]} delay=${300} /></div>`}
-          ${meters && html`<span class="mt-2.5 block h-3"></span>`}
+      <div class="grid items-end gap-1 md:gap-3" style=${{ gridTemplateColumns: seat ? '1fr 1fr 1fr 1fr' : '1fr 1fr 1fr' }}>
+        ${seat && html`<div class=${cx('relative transition-opacity duration-500', spot !== null && spot !== PARTNER_SEAT && 'opacity-35')}>
+          <div class=${cx('transition-transform duration-500', seat === 'up' && '-translate-y-3 scale-[1.06]')} style=${{ transformOrigin: '50% 100%' }}><${PanelShark} id="partner" mood=${seat === 'up' ? 'smile' : seatMood} talk=${mouth && talking === PARTNER_SEAT} look=${talking != null && talking !== PARTNER_SEAT ? [-1, 0] : [0, 0.6]} delay=${300} /></div>
         </div>`}
         ${PANEL.map((p, i) => {
           const dim = spot !== null && spot !== i && !marks[i];
           const look = talking != null && talking !== i ? [talking === PARTNER_SEAT || talking < i ? 1 : -1, 0] : [0, 0.6];
-          const m = meters?.[i];
           return html`<div key=${p.id} class=${cx('relative transition-[opacity,transform] duration-500', dim && 'opacity-35', spot === i ? 'scale-[1.06]' : lean === i ? 'z-[1] scale-[1.07]' : lean !== null && 'scale-[.97]')} style=${{ transformOrigin: '50% 100%' }}>
             ${marks[i] && html`<span class=${cx('shelf-pop absolute inset-x-0 top-[54%] z-10 mx-auto w-fit whitespace-nowrap rounded-xl px-2 py-1 font-display text-[13px] font-black ring-[3px] ring-[#111a35] md:px-3 md:text-[18px]', MARK[marks[i]][1])} style=${{ rotate: `${[-5, 2, 5][i]}deg` }}>${MARK[marks[i]][0]}</span>`}
             ${time && time.who === i && html`<span key=${`t${time.k}`} class="time-up absolute inset-x-0 top-[38%] z-10 mx-auto flex w-fit items-center gap-1 whitespace-nowrap rounded-full bg-gold px-2.5 py-1 font-display text-[14px] font-black text-[#111a35] ring-2 ring-[#111a35] md:text-[17px]"><${Icon} name="clock" size=${16} /><span dir="ltr">+${time.n}</span> שניות</span>`}
             <${PanelShark} id=${p.id} mood=${moods[i] || 'listen'} talk=${mouth && talking === i} look=${look} delay=${i * 700} />
-            ${m != null && html`<span class="mx-auto mt-2.5 block h-3 w-[90%] max-w-[150px] overflow-hidden rounded-full bg-[#0a1230] ring-2 ring-white/60" role="meter" aria-valuenow=${m} aria-valuemin="0" aria-valuemax="100" aria-label=${`מד העניין של כריש ${i + 1} מתוך 3`}><span class="block h-full w-full rounded-full bg-gold transition-transform duration-700 ease-out" style=${{ transform: `scaleX(${m / 100})`, transformOrigin: 'right' }}></span></span>`}
           </div>`;
         })}
       </div>
     </div>
+    <span aria-hidden="true" class=${cx('pointer-events-none absolute inset-0 z-[15] bg-[#060a18] transition-opacity duration-[450ms]', dark ? 'opacity-100' : 'opacity-0')}></span>
     ${doors && html`<div class="absolute inset-0 z-20" aria-hidden="true">
       <span class="door-r absolute inset-y-0 right-0 w-1/2 border-l-[3px] border-[#0a1230] bg-[#6b3f23]"><span class="absolute inset-4 rounded-xl border-[3px] border-[#84502f]"></span><span class="absolute left-4 top-1/2 h-12 w-2.5 -translate-y-1/2 rounded-full bg-gold"></span></span>
       <span class="door-l absolute inset-y-0 left-0 w-1/2 border-r-[3px] border-[#0a1230] bg-[#6b3f23]"><span class="absolute inset-4 rounded-xl border-[3px] border-[#84502f]"></span><span class="absolute right-4 top-1/2 h-12 w-2.5 -translate-y-1/2 rounded-full bg-gold"></span></span>

@@ -84,7 +84,7 @@ export async function shareCard({ svgs, ins, name, line }) {
     x.fill();
     x.stroke();
     x.fillStyle = '#111a35';
-    x.fillText(ok ? 'אני בפנים!' : 'מחכה ללקוח', 0, 10);
+    x.fillText(ok ? 'אני בפנים!' : 'תנאי אחד', 0, 10);
     x.restore();
   });
 

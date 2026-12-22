@@ -1,9 +1,10 @@
 // "הפיץ' לכריש": one story in three acts (order and content approved by Amit, 22.12).
 // The problem it solves: "אני טוב במה שאני עושה, אבל אין לי מספיק לקוחות, ואני לא יודע למה".
-//   1. Signup → 4 short questions → round 1, ALONE, in the visitor's own words. Nobody is in, and each shark says
-//      out loud what customers think and never say (reasonsOf). The fourth shark gets up from their table, crosses to
-//      the visitor's side and stays there for good. Together they fix the 3 reasons → round 2, TOGETHER →
-//      one message to a real customer, today → what the system builds against each reason (NEEDS, 12 items).
+//   1. Signup → 4 short questions → the stage, ALONE, in the visitor's own words. The first shark asks a question he
+//      cannot answer (mostly: who is it for, exactly?), and only then the partner leaves their table and stands
+//      beside him for good. The next two sharks are answered TOGETHER → the pitch again, in the new words →
+//      usually one is in, and the other two have a condition: something the system builds with him.
+//      Then: what we build for each condition (NEEDS) → one message to a real person, today.
 //   2. The partner's offer: all 12, shown one by one, for 1 ₪, and the payment opens on that same screen.
 //   3. Building: the steps, already filled from the pitch (known.js), the business plan and the plan for the month.
 //      "לא עכשיו" on the offer → the two free chapters stay open, and the offer waits on the home page and comes
@@ -96,85 +97,123 @@ export const PANEL = [
   { id: 'clients', asks: 'מתי הם מחפשים אותך?', step: 4 },
 ];
 
-// ---------- why customers do not buy: one reason per shark, from what was really said in round 1 ----------
-// kind = what gets fixed. The clients shark never says "לא הבנתי אם זה בשבילי" to somebody who was already precise.
-// In the system the model writes the three reasons and the options from the answers.
-export function reasonsOf(raw) {
+// ---------- the three challenges (Amit 22.12): alone at the first one, together from then on ----------
+// Order: who is it for (or: why now, when he was already precise) → why pay, and what is the offer → the next customer.
+// kind = which answer gets fixed. In the system the model writes the questions and the options from the answers.
+export const WHY_NOW = 'למה שיקנו עכשיו, ולא בעוד שנה?';
+export function challengesOf(raw) {
   const broad = !!sharpen('who', raw.who, raw);
   return [
-    broad
-      ? { who: 2, kind: 'who', say: `"${clean(raw.who)}"? לא הבנתי אם זה בשבילי.` }
-      : { who: 2, kind: 'moment', say: 'הבנתי למי זה. לא הבנתי למה דווקא עכשיו.' },
-    { who: 0, kind: 'pain', say: 'הבנתי מי אתה. לא הבנתי למה לשלם על זה.' },
+    broad ? { who: 0, kind: 'who', ask: `"${clean(raw.who)}" זה רחב מדי. מי זה, בדיוק?`, again: 'אז מי זה, בדיוק?' } : { who: 0, kind: 'moment', ask: `הבנתי למי זה. ${WHY_NOW}`, again: `אז ${WHY_NOW}` },
+    { who: 2, kind: 'pain', ask: 'אוקיי. ולמה שאשלם על זה?' },
     raw.today === 'think'
-      ? { who: 1, kind: 'think', say: 'הייתי אומר לך "אני אחשוב על זה", ונעלם.' }
-      : raw.today === 'start'
-        ? { who: 1, kind: 'where', say: 'אין עוד לקוחות. אז מאיפה יגיע הראשון?' }
-        : { who: 1, kind: 'where', say: 'בלי הדלת הזאת לא הייתי יודע שאתה קיים.' },
+      ? { who: 1, kind: 'think', ask: 'אני הלקוח, ואני אומר: "אני אחשוב על זה". מה עונים לי?' }
+      : { who: 1, kind: 'where', ask: raw.today === 'start' ? 'ומאיפה יגיע הלקוח הראשון?' : 'נניח שהשתכנעתי. איך הייתי מגיע אליך?' },
   ];
 }
-// The fix of each reason: the question, and one line from the partner.
-export const FIX = {
-  who: { q: 'למי זה, בדיוק?', tip: 'כשזה מדויק, הלקוח הנכון מזהה את עצמו.' },
-  moment: { q: 'מתי הם מחפשים אותך?', tip: 'ברגע הזה הם מחליטים. נדבר עליו.' },
-  pain: { q: 'איזו בעיה נגמרת?', tip: 'אנשים משלמים כדי שבעיה תיגמר.' },
-  where: { q: 'איפה הלקוח הבא שלך?', tip: 'מקום אחד, שבו הם כבר נמצאים.' },
-  think: { q: 'ומה עונים ל"אני אחשוב על זה"?', tip: 'לא לוותר ולא ללחוץ. לשאול.' },
+// What the partner brings to each one: tip = before the answer, gem = what else this answer is good for.
+export const HELP = {
+  who: { tip: 'לא מוותרים על אף אחד. בוחרים עם מי מדברים קודם.', gem: 'עם המשפט הזה ייפתחו גם הדף וגם הפוסטים שלך.' },
+  moment: { tip: 'קונים ברגע מסוים. בוא נמצא אותו.', gem: 'ברגע הזה גם כדאי לפרסם.' },
+  pain: { tip: 'לא משלמים על שירות. משלמים כדי שבעיה תיגמר.', gem: 'מעכשיו פותחים בזה כל שיחה.' },
+  offer: { tip: 'הצעה חזקה אומרת מה מקבלים, תוך כמה זמן, ומה קורה אם זה לא עובד.', gem: 'זה מה שמוריד את הפחד לשלם.', none: 'נבנה אותה ביחד, בשלב 8.' },
+  where: { tip: 'לא צריך להיות בכל מקום. מספיק אחד, שבו הם כבר נמצאים.', gem: 'ושם לא מוכרים. שואלים שאלה אחת.' },
+  think: { tip: 'לא מוותרים, וגם לא לוחצים. שואלים.', gem: 'ואז שותקים, ונותנים לו לענות.' },
 };
-const THINK = ['מה חשוב לך לדעת לפני שמחליטים?', 'מה היה צריך לקרות כדי שזה יהיה כן?', 'בוא נקבע עכשיו מתי מדברים שוב. יום שלישי מתאים?'];
-export function fixOptions(kind, raw) {
-  if (kind === 'who') return sharpen('who', raw.who, raw).options.map((o) => o.t);
-  if (kind === 'pain') return ideasFor('pain', raw).map((o) => o.t);
+const THINK = [
+  { t: 'מה חשוב לך לדעת לפני שמחליטים?', why: 'מגלה מה באמת עוצר אותו.' },
+  { t: 'מה היה צריך לקרות כדי שזה יהיה כן?', why: 'הוא אומר לך בעצמו איך לסגור.' },
+  { t: 'בוא נקבע עכשיו מתי מדברים שוב. יום שלישי מתאים?', why: 'השיחה לא נעלמת.' },
+];
+export function helpOptions(kind, raw) {
+  if (kind === 'who') return sharpen('who', raw.who, raw)?.options || [];
+  if (kind === 'pain') return ideasFor('pain', raw);
   return kind === 'moment' ? momentList(raw) : kind === 'where' ? whereList(raw) : THINK;
 }
-// Where an answer of the fix is kept: in the pitch itself, or for step 4 (known.js).
+// Where an answer is kept: in the pitch itself, or beside it (said), for steps 3 and 4 (known.js).
 export const inPitch = (kind) => kind === 'who' || kind === 'pain';
+// How the answer sounds, said out loud together.
+export const sayOf = (kind, v, a) =>
+  ({ who: () => `זה בשביל ${forWho(v)}.`, moment: () => `הם מחפשים אותי ${clean(v)}.`, pain: () => sayOfPain(v) || `${clean(v)}. זה מה שנגמר כשעובדים איתי.`, where: () => `${clean(v)}. שם הם כבר נמצאים.`, offer: () => (v ? `${clean(v)}.` : 'עוד אין לי הצעה כזאת. אני בונה אותה עכשיו.') })[kind]?.() || v;
+export const DEMO_OFFER = '12 אימונים אישיים ב-2,700 ₪, תוך 3 חודשים. אם האימון הראשון לא מתאים, מחזירים את כל הכסף';
 export const DEMO_SAID = { where: { t: 'קבוצות הווצאפ של ההורים במחלקה' } };
 
-// ---------- what the system builds against each reason (12 products, step = BUILT in preview.js) ----------
+// A really good offer: what you get with a number, and what happens if it does not work.
+export const strongOffer = (t) => clean(t).split(/\s+/).length >= 7 && /\d/.test(t) && /אחריות|מחזיר|החזר|לא משלמ|בלי לשלם|לא עובד|לא מתאים|עד ש/.test(t);
+// Who is in at the end. One is always in. Two only with a precise audience AND a really good offer (Amit).
+// The other ones have a condition, and every condition is something the system builds (NEEDS, same who).
+export function verdictOf(a, said) {
+  const broad = !!sharpen('who', a.who, a);
+  const strong = strongOffer(said.offer?.t || '');
+  const ins = [!broad, false, broad || strong];
+  const says = [
+    ins[0] ? 'עכשיו אני יודע בדיוק למי זה. אני בפנים.' : 'תדייק למי זה, ואני בפנים.',
+    conditionOf(a),
+    strong ? 'על הצעה כזאת קשה להגיד לא. אני בפנים.' : ins[2] ? 'את הבעיה הזאת אני מכירה מקרוב. אני בפנים.' : said.offer?.t ? 'תחזק את ההצעה, ואני בפנים.' : 'תבנה הצעה שקשה להגיד לה לא, ואני בפנים.',
+  ];
+  return { ins, says, marks: ins.map((x) => (x ? 'in' : 'wait')), order: [1, ...[2, 0].sort((x, y) => ins[x] - ins[y])] };
+}
+export const conditionOf = (a) => ({ few: 'תביא לקוח חדש אחד, ואני בפנים.', think: 'תסגור לקוח אחד, ואני בפנים.', start: 'תביא לקוח ראשון, ואני בפנים.' })[a.today] || 'תביא לקוח אחד, ואני בפנים.';
+
+// ---------- what the system builds for each condition (12 products, step = BUILT in preview.js) ----------
+// who = the shark who asks for it, goal = what it is for, g = what each one gives.
 export const NEEDS = [
-  { who: 2, t: '"זה לא בשבילי"', items: [{ step: 4, t: 'נישה מדויקת' }, { step: 7, t: 'מסרים שמוכרים' }, { step: 6, t: 'שם ולוגו' }, { step: 9, t: 'דף נחיתה' }] },
-  { who: 0, t: '"למה לשלם על זה?"', items: [{ step: 3, t: 'סל מוצרים עם מחירים' }, { step: 8, t: 'הצעה מנצחת' }, { step: 5, t: 'תוכנית עסקית' }, { step: 12, t: 'אימון לשיחות מכירה' }] },
-  { who: 1, t: '"לא הכרתי אותך"', items: [{ step: 10, t: 'תוכן לכל החודש' }, { step: 11, t: 'תוכנית לכל שבוע' }, { step: 13, t: 'בוט לווצאפ' }, { step: 14, t: 'ניהול לקוחות' }] },
+  { who: 0, goal: 'שיהיה ברור למי זה', yes: 'כי ברור למי זה.', items: [{ step: 4, icon: 'target', t: 'נישה מדויקת', g: 'הלקוח שבאמת קונה' }, { step: 7, icon: 'message-circle', t: 'מסרים שמוכרים', g: 'המילים שגורמות לו לעצור' }, { step: 6, icon: 'palette', t: 'שם ולוגו', g: 'עסק שזוכרים' }, { step: 9, icon: 'smartphone', t: 'דף נחיתה', g: 'מסביר ומוכר, גם בלילה' }] },
+  { who: 2, goal: 'שיהיה קשה להגיד לך לא', yes: 'כי ההצעה חזקה.', items: [{ step: 8, icon: 'gift', t: 'הצעה מנצחת', g: 'עם בונוסים ואחריות' }, { step: 3, icon: 'package', t: 'סל מוצרים עם מחירים', g: 'מה מוכרים, ובכמה' }, { step: 5, icon: 'chart-column', t: 'תוכנית עסקית', g: 'כמה נשאר בסוף החודש' }, { step: 12, icon: 'mic', t: 'אימון לשיחות מכירה', g: 'לפני השיחה האמיתית' }] },
+  { who: 1, goal: 'שיגיעו לקוחות', yes: '', items: [{ step: 11, icon: 'footprints', t: 'תוכנית לכל שבוע', g: 'מה עושים ביום ראשון' }, { step: 10, icon: 'calendar-days', t: 'תוכן לכל החודש', g: 'פוסטים מוכנים מראש' }, { step: 13, icon: 'bot', t: 'בוט לווצאפ', g: 'עונה כשאין לך זמן' }, { step: 14, icon: 'users', t: 'ניהול לקוחות', g: 'אף פנייה לא נופלת' }] },
 ];
 
-// ---------- one message to a real customer, today ----------
-// to = the first name typed on the screen. The pitch's own words, ready to send.
-export function messageOf(a, to) {
-  const hi = `היי ${clean(to) || '___'}, מה שלומך? זה ${clean(a.name)}.`;
-  const pain = sayOfPain(a.pain) || `${clean(a.pain)}. זה משהו שחוזר אצל הרבה אנשים.`;
-  if (a.today === 'think') return `${hi}\nחשבתי על השיחה שלנו.\nמה חשוב לך לדעת לפני שמחליטים? אפשר לסגור את זה ב-10 דקות, היום או מחר.`;
-  if (isDemoField(a)) return `${hi}\n${pain} אני עובד בדיוק עם הילדים האלה.\nזה מוכר לך מהבית, או מהורה אחר? אשמח לדבר 10 דקות.`;
-  return `${hi}\n${pain} בזה בדיוק העסק שלי עוזר.\nזה מוכר לך, או למישהו קרוב? אשמח לדבר 10 דקות.`;
-}
-export const MESSAGE_TO = {
-  few: 'לאדם אחד שכבר מכיר אותך.',
-  think: 'למי שאמר לך "אני אחשוב על זה".',
-  start: 'לאדם אחד שכבר מכיר אותך.',
+// ---------- one message to a real person, today: the condition of the third shark ----------
+// Three kinds of people, by what is happening today. It never sells: it asks one thing that is easy to answer.
+export const SEND_TO = {
+  friend: { t: 'חבר או מכר', why: 'הוא לא צריך לקנות. רק לחשוב על שם אחד.' },
+  past: { t: 'לקוח קודם', why: 'הוא כבר סומך עליך, ומכיר אנשים כמוהו.' },
+  think: { t: 'מי שאמר "אחשוב על זה"', why: 'הוא כבר רצה. נשארה לו שאלה אחת.' },
+  direct: { t: 'מישהו שזה מתאים לו', why: 'שואלים אם זה מוכר לו. לא מוכרים כלום.' },
 };
+export const sendList = (a) => ({ think: ['think', 'friend', 'past'], start: ['friend', 'direct'] })[a.today] || ['friend', 'past', 'direct'];
+// tone: '' | 'short' | 'warm'
+export function messageOf(a, to, kind, tone = '') {
+  const n = clean(to) || '___';
+  const hi = tone === 'short' ? `היי ${n}, שאלה קצרה.` : tone === 'warm' ? `היי ${n}, חשבתי עליך היום. מה שלומך?` : `היי ${n}, מה שלומך?`;
+  const pain = sayOfPain(a.pain) || `אני רוצה לעזור ל${clean(a.who).replace(/^ל(?=כל |כולם)/, '')}, עם דבר אחד: ${clean(a.pain)}.`;
+  const help = sayOfPain(a.pain) ? ' אני רוצה לעזור בדיוק להם.' : '';
+  if (kind === 'think') return tone === 'short' ? `היי ${n}, נשארה לך שאלה פתוחה מהשיחה שלנו? אענה כאן, בלי לחץ.` : `${hi}\nחשבתי על השיחה שלנו. כשאומרים "אני אחשוב על זה", בדרך כלל נשארה שאלה אחת פתוחה.\nמה השאלה שלך? אענה כאן, בלי לחץ.`;
+  if (tone === 'short') return `${hi}\n${pain}\n${kind === 'direct' ? 'זה מוכר לך?' : 'עולה לך מישהו כזה לראש?'}`;
+  if (kind === 'past') return `${hi} איך הולך מאז שעבדנו ביחד?\nרציתי להתייעץ איתך. ${pain}${help}\nעולה לך מישהו כזה לראש? גם שם אחד עוזר לי.`;
+  if (kind === 'direct') return `${hi}\n${pain} זה מוכר לך?\nאם כן, אשמח להקשיב 10 דקות ולהגיד מה הייתי עושה במקומך. ואם לא, הכול טוב.`;
+  return `${hi}\n${pain}${help}\nעולה לך מישהו כזה לראש? גם שם אחד עוזר לי.`;
+}
+// "להתייעץ עם הכריש": tone = he offers another wording, otherwise an answer.
+export const CONSULT = (a, said) => [
+  { q: 'אפשר קצר יותר?', tone: 'short', bot: 'בטח. נשארה רק השאלה:' },
+  { q: 'שיישמע יותר אישי', tone: 'warm', bot: 'פותחים בו, ורק אחר כך בעסק:' },
+  { q: 'את מי לבחור?', bot: `מישהו שדיברת איתו בחודש האחרון.${said.where ? ` אפשר לחפש שם כאן: ${clean(said.where.t)}.` : ''} לא לחשוב הרבה. השם הראשון שעולה הוא הנכון.` },
+  { q: 'ואם לא יענו לי?', bot: 'מחכים יומיים ושולחים שורה אחת: "היי, ראית את ההודעה שלי? גם לא זו תשובה טובה". ובינתיים שולחים לעוד אחד.' },
+  { q: 'ענו לי. מה עכשיו?', bot: 'לא שולחים מחיר. שואלים: "מה הכי מפריע היום?", מקשיבים, ומציעים שיחה של 10 דקות.' },
+];
 
 // ---------- the stage ----------
-// Round 1, alone: 3 lines, and nobody adds time. Round 2, together: 4 lines and one question ({ ask }).
-export const SHOW = { 1: ['hi', 'who', 'why'], 2: ['open', 'what', 'why', { ask: 1 }, 'close'] };
-export const reactOf = (round, id, raw) =>
-  round === 1
-    ? { hi: { who: 2, t: 'נעים מאוד.', gain: [2, 2, 4] }, who: { who: 0, t: sharpen('who', raw.who, raw) ? 'רגע. למי בדיוק?' : 'אוקיי. ברור למי.', gain: [2, 2, 2], mood: 'doubt' }, why: { who: 1, t: 'שמענו.', gain: [3, 2, 2] } }[id]
-    : {
-        open: { who: 0, t: 'עכשיו אני מבין על מה משלמים.', gain: [28, 10, 10], time: 10 },
-        what: { who: 2, t: 'את האדם הזה אני מכירה.', gain: [6, 6, 24], time: 10 },
-        why: { who: 0, t: 'ועכשיו גם ברור למה דווקא אצלך.', gain: [10, 6, 6] },
-        close: { who: 2, t: 'וואו. את המשפט הזה אני לוקחת הביתה.', gain: [12, 6, 14], mood: 'wow' },
-      }[id];
-// The minute (Amit 16.12): in round 2 the sharks keep adding time. Nobody is cut off: when it gets low they add
-// more (rescue), once per moment, and after that the clock waits. In round 1 it only waits.
-export const CLOCK = { start: 60, strong: 15, low: 5, rescue: 15 };
-export const METER = { start: 25, out: -8, in: 70, answer: 16 };
-// The question of round 2 comes from the third shark, about the next customer. The answer is the one just prepared.
-export const askOf = (a) => (a.today === 'think' ? 'אני הלקוח, ואני אומר: "אני אחשוב על זה". מה עונים לי?' : 'ומאיפה יגיע הלקוח הבא שלך?');
-// Who is in at the end: the one whose reason was fixed. The third always waits for a real customer.
-export const YES = { 0: 'עכשיו ברור לי למה לשלם. אני בפנים.', 2: 'עכשיו זה בשבילי. אני בפנים.' };
-export const NOT_YET = 'עדיין לא הבנתי אם זה בשבילי.';
-export const conditionOf = (a) => ({ few: 'תביא לקוח אחד חדש, ואני בפנים.', think: 'תסגור לקוח אחד, ואני בפנים.', start: 'תביא לקוח ראשון, ואני בפנים.' })[a.today] || 'תביא לקוח אחד, ואני בפנים.';
+// The first 3 lines are said alone, in his own words. The last 3 are the same business, after the answers.
+export const SHOW = ['hi', 'who', 'why', 'open', 'what', 'close'];
+export const TOGETHER_AT = 3;
+export const REACT = {
+  hi: { who: 2, t: 'נעים מאוד.' },
+  who: { who: 0, t: 'אני רושם.', mood: 'doubt' },
+  why: { who: 1, t: 'שמענו.' },
+  open: { who: 2, t: 'עכשיו אני מבינה על מה משלמים.', time: 15 },
+  what: { who: 0, t: 'ככה מציגים עסק.', time: 15 },
+  close: { who: 2, t: 'את המשפט הזה אני אזכור.', mood: 'wow' },
+};
+// After each answer. A broad audience and a missing offer get an honest reaction.
+export function reactTo(kind, v, a) {
+  if (kind === 'who') return sharpen('who', v, a) ? 'עדיין רחב לי. נראה בסוף.' : 'עכשיו ברור לי מי זה.';
+  if (kind === 'offer') return strongOffer(v || '') ? 'על זה כבר קשה לי להגיד לא.' : v ? 'זאת התחלה. עדיין קל לי להגיד לא.' : 'אהבתי את הכנות. אבל בלי הצעה קשה לי להיכנס.';
+  return { moment: 'אז יש רגע שבו זה דחוף. הבנתי.', pain: 'על זה אני מוכנה לשלם.', where: 'סוף סוף מקום אחד, וברור.', think: 'על זה כבר הייתי צריך לענות.' }[kind];
+}
+// The minute (Amit 16.12): it runs while he speaks and while he is stuck alone (then only `alone` seconds are
+// left). It waits while he types, and from the moment the partner is here nobody is rushed; the sharks add time.
+export const CLOCK = { start: 60, alone: 20, low: 5, rescue: 15 };
 
 // ---------- the objection of the field, and its answer: step 4 drafts (known.js) ----------
 export const objectionOf = (a) =>

@@ -8,7 +8,7 @@ import { html, useState, useEffect, Icon, cx, money } from './lib.js';
 import { SharkAvatar } from './components.js';
 import { HERO, LADDER, NEEDS, PRICE, REMINDER, FIRST_CHARGE, isDemoField } from './data.js';
 import { Sim } from './pitch.js';
-import { AllView } from './allview.js';
+import { AllView, PriceBand } from './allview.js';
 
 // The rail speaks in the sharks' own words, so it is clearly the same 12 things.
 const ASKED = Object.fromEntries(NEEDS.flatMap((n) => n.items.map((x) => [x.step, x.t])));
@@ -139,18 +139,16 @@ export function BigOffer({ a, seen, onSeen, onPay, onLater }) {
   const again = () => (setAt(0), setAuto(true));
   return html`<div class="mx-auto max-w-[1280px] px-4 py-5 max-md:pb-28 md:px-7">
     <div class="mb-4 flex items-center gap-4">
-      <${SharkAvatar} size=${84} mood="happy" />
+      ${!whole && html`<${SharkAvatar} size=${84} mood="happy" />`}
       <div class="min-w-0">
         <h1 key=${whole} class=${cx('fb-h1 text-[27px] leading-tight md:text-[38px]', whole && 'pop-in')}>${whole ? 'הכול ביחד,' : 'כל מה שחסר כדי שיקנו,'} <span class="fb-marker">ב-1 ₪</span></h1>
-        <p class="mt-1 text-[16px] text-ink-2 md:text-[17px]">${whole ? 'כל ה-12 על מסך אחד. נגיעה פותחת כל אחד מהם.' : 'אני בונה איתך את כל ה-12, מהפיץ\' שלנו.'}${!isDemoField(a) && ' ההדמיות כאן הן של יואב, מאמן כדורגל.'}</p>
+        <p class="mt-1 text-[16px] text-ink-2 md:text-[17px]">${whole ? 'מה שהכרישים ביקשו, תנאי אחרי תנאי. נגיעה פותחת כל אחד.' : 'אני בונה איתך את כל ה-12, מהפיץ\' שלנו.'}${!isDemoField(a) && ' ההדמיות כאן הן של יואב, מאמן כדורגל.'}</p>
       </div>
       ${whole && html`<button type="button" onClick=${again} class="ms-auto inline-flex shrink-0 items-center gap-1.5 text-[15px] font-bold text-brand-600 hover:underline cursor-pointer max-md:hidden"><${Icon} name="rotate-ccw" size=${16} />לראות שוב אחד אחד</button>`}
     </div>
     ${whole
-      ? html`<div key="all" class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_272px]">
-          <${AllView} items=${BUILT} asked=${ASKED} onOpen=${open} />
-          <${PriceCard} name=${a.name} onPay=${onPay} onLater=${onLater} />
-          <button type="button" onClick=${again} class="inline-flex items-center justify-center gap-1.5 text-[15px] font-bold text-brand-600 md:hidden"><${Icon} name="rotate-ccw" size=${16} />לראות שוב אחד אחד</button>
+      ? html`<div key="all"><${AllView} items=${BUILT} onOpen=${open} /><${PriceBand} onPay=${onPay} onLater=${onLater} />
+          <button type="button" onClick=${again} class="mt-4 inline-flex w-full items-center justify-center gap-1.5 text-[15px] font-bold text-brand-600 md:hidden"><${Icon} name="rotate-ccw" size=${16} />לראות שוב אחד אחד</button>
         </div>`
       : html`
     <div class="grid items-start gap-4 md:grid-cols-[196px_minmax(0,1fr)] lg:grid-cols-[196px_minmax(0,1fr)_272px]">

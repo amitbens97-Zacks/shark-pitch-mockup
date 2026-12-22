@@ -1,8 +1,12 @@
 // The end of the partner's offer (Amit 16.12): after the 12 products went by one after the other, all of them land
-// on one screen: a small picture of each, its name in the sharks' words, and what it gives. A tap opens it again.
+// on one screen, in 3 columns: each shark's condition and the 4 things that meet it. A full column = he is in too
+// (Amit 22.12). Under them, one band with the price. A tap on a product opens it again.
 // The small pictures are drawn at about 100x60 and grow on a wide screen. They are the demo's (persona.md).
-import { html, Icon, cx } from './lib.js';
-import { HERO, PRICE } from './data.js';
+import { html, useState, useEffect, Icon, cx } from './lib.js';
+import { HERO, PRICE, NEEDS, PANEL, REMINDER, FIRST_CHARGE } from './data.js';
+import { SharkAvatar } from './components.js';
+import { SharkHead } from './arena.js';
+import { play } from './sound.js';
 
 const LOGO = 'assets/user/logo-football.png';
 const bubble = (t, cls) => html`<span class=${cx('w-fit rounded-md px-1.5 py-[3px] text-[8px] font-bold leading-none', cls)}>${t}</span>`;
@@ -22,37 +26,46 @@ const MINI = {
   14: () => html`<div class="grid grid-cols-3 gap-1">${[['פנייה', 3], ['שיחה', 2], ['לקוח', 2]].map(([t, n], i) => html`<span key=${t} class="flex w-[30px] flex-col gap-[3px]"><b class="text-center text-[7.5px] leading-none">${t}</b>${Array.from({ length: n }, (_, k) => html`<span key=${k} class=${cx('h-[13px] rounded-[3px] bg-white ring-1', i === 2 ? 'ring-money' : 'ring-line')}><span class=${cx('m-[4px] block h-[3px] rounded-full', i === 2 ? 'bg-money' : 'bg-brand-300')}></span></span>`)}</span>`)}</div>`,
 };
 
-// What each one gives, in a few words.
-const GIVES = {
-  3: 'מה מוכרים, ובכמה',
-  4: 'הלקוח שבאמת קונה',
-  5: 'כמה נשאר בסוף החודש',
-  6: 'עסק עם שם שזוכרים',
-  7: 'תשובה לכל התנגדות',
-  8: 'שקשה להגיד לה לא',
-  9: 'עובד בשבילך גם בלילה',
-  10: 'פוסטים מוכנים מראש',
-  11: 'מה עושים ביום ראשון',
-  12: 'לפני השיחה האמיתית',
-  13: 'עונה כשאין לך זמן',
-  14: 'אף פנייה לא נופלת',
-};
-
-export function AllView({ items, asked, onOpen }) {
-  return html`<section class="min-w-0 rounded-3xl bg-[#eef3fd] p-2.5 ring-1 ring-brand-200 md:p-4">
-    <ul class="grid grid-cols-3 gap-2 md:grid-cols-4 md:gap-3">
-      ${items.map((b, k) => {
-        const Mini = MINI[b.step];
-        return html`<li key=${b.step} class="land-in" style=${{ animationDelay: `${k * 110}ms` }}>
-          <button type="button" onClick=${() => onOpen(k)} class="group relative flex h-full w-full flex-col rounded-2xl bg-white p-1.5 text-start ring-1 ring-line hover:ring-2 hover:ring-brand-600 cursor-pointer md:p-2">
-            <span aria-hidden="true" class="flex h-[64px] w-full items-center justify-center overflow-hidden rounded-xl bg-canvas md:h-[96px]"><span class="block shrink-0 scale-[.82] md:scale-[1.35]"><${Mini} /></span></span>
-            <span class="shelf-pop absolute -end-1 -top-1 grid h-6 w-6 place-items-center rounded-full bg-brand-600 text-white ring-2 ring-white" style=${{ animationDelay: `${k * 110 + 330}ms` }}><${Icon} name="check" size=${14} /></span>
-            <b class="mt-1.5 block px-0.5 text-[13px] leading-tight md:px-1 md:text-[16px]">${asked[b.step]}</b>
-            <span class="block px-1 pb-0.5 text-[13.5px] font-semibold leading-tight text-muted max-md:hidden">${GIVES[b.step]}</span>
+// One column for each shark: what he asked for, and the 4 things that answer it. When a column is full, he is in.
+const ROW = 170; // ms between two products
+const START = (k) => 250 + k * (4 * ROW + 420);
+export const ALL_MS = START(3);
+export function AllView({ items, onOpen }) {
+  const [full, setFull] = useState(matchMedia('(prefers-reduced-motion: reduce)').matches ? 3 : 0);
+  useEffect(() => {
+    if (full === 3) return;
+    const ids = [0, 1, 2].map((k) => setTimeout(() => (setFull(k + 1), play('nod')), START(k) + 4 * ROW + 200));
+    return () => ids.forEach(clearTimeout);
+  }, []);
+  return html`<div class="grid gap-3 md:grid-cols-3 md:gap-4">
+    ${NEEDS.map((n, k) => html`<section key=${n.who} class=${cx('rounded-3xl bg-white p-2 ring-2 transition-shadow duration-500', full > k ? 'ring-brand-600' : 'ring-line')}>
+      <header class="flex items-center gap-2.5 rounded-[18px] bg-[#101b3d] px-3 py-1.5 text-white">
+        <${SharkHead} id=${PANEL[n.who].id} mood=${full > k ? 'smile' : 'listen'} size=${50} />
+        <h2 class="min-w-0 flex-1 font-display text-[17px] font-black leading-tight">${n.goal}</h2>
+        ${full > k && html`<span class="shelf-pop shrink-0 rounded-lg bg-gold px-2 py-0.5 font-display text-[14px] font-black text-[#111a35]">בפנים</span>`}
+      </header>
+      <ul class="mt-2 grid grid-cols-2 gap-1.5 md:grid-cols-1 md:gap-1">${n.items.map((x, i) => {
+        const Mini = MINI[x.step];
+        return html`<li key=${x.step} class="land-in" style=${{ animationDelay: `${START(k) + i * ROW}ms` }}>
+          <button type="button" onClick=${() => onOpen(items.findIndex((b) => b.step === x.step))} class="flex h-full w-full gap-1.5 rounded-2xl p-1 text-start hover:bg-brand-50 cursor-pointer max-md:flex-col md:items-center md:gap-3">
+            <span aria-hidden="true" class="flex h-[72px] md:h-[62px] shrink-0 items-center justify-center overflow-hidden rounded-xl bg-canvas max-md:w-full md:w-[112px]"><${Mini} /></span>
+            <span class="min-w-0 leading-tight max-md:px-1 max-md:pb-1"><b class="block text-[15.5px] md:text-[17px]">${x.t}</b><span class="text-[13.5px] font-semibold text-muted md:text-[14.5px]">${x.g}</span></span>
           </button>
         </li>`;
-      })}
-    </ul>
-    <p class="mt-2.5 px-1 text-[13px] font-semibold text-muted">חיבור הבוט לווצאפ של הלקוחות: תוספת, ${PRICE.bot} ₪ לחודש, רק אם רוצים.</p>
+      })}</ul>
+    </section>`)}
+  </div>`;
+}
+
+// The price of all of it, across the whole width. Dates and the add-on are said here, not in the small print.
+export function PriceBand({ onPay, onLater }) {
+  return html`<section class="rise mt-3 rounded-3xl bg-[#101b3d] px-5 py-3.5 text-white md:px-7" style=${{ animationDelay: `${Math.min(900, ALL_MS)}ms` }}>
+    <div class="flex flex-wrap items-center gap-x-7 gap-y-4">
+      <div class="flex items-center gap-4"><${SharkAvatar} size=${76} mood="happy" /><p class="font-display text-[20px] font-black leading-tight md:text-[24px]">12 דברים.<br />ושותף אחד, לאורך כל הדרך.</p></div>
+      <p class="flex items-center gap-3 md:ms-auto"><b class="font-display text-[64px] font-black leading-none text-gold md:text-[76px]">1 ₪</b><span class="text-[17px] font-bold leading-tight">לכל החודש<br />הראשון</span></p>
+      <div class="max-md:w-full"><button type="button" data-go onClick=${onPay} class="fb-btn fb-btn-primary fb-btn-pencil inline-flex w-full items-center max-md:hidden justify-center gap-2 !px-7 cursor-pointer"><${Icon} name="handshake" size=${22} />להתחיל ב-1 ₪</button>
+        <button type="button" onClick=${onLater} class="mt-2 w-full text-center text-[14.5px] font-bold text-white/75 hover:text-white cursor-pointer">לא עכשיו</button></div>
+    </div>
+    <p class="mt-2 border-t border-white/15 pt-2 text-[14px] font-semibold text-white/85">היום 1 ₪. ב-${REMINDER} תזכורת ממני, ומ-${FIRST_CHARGE} ${PRICE.month} ₪ לחודש. ביטול בקליק, בכל רגע. חיבור הבוט לווצאפ של הלקוחות הוא תוספת, ${PRICE.bot} ₪ לחודש, רק אם רוצים.</p>
   </section>`;
 }

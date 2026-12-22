@@ -1,19 +1,16 @@
 // Act 1, the screens with no stage: signup, with the four sharks beside it → 4 short questions, no help on purpose →
-// (round 1, stage.js) → the fix: the three reasons, one by one, together → (round 2) → solve.js.
+// the stage (stage.js) → solve.js.
 import { html, useState, useEffect, useRef, Icon, PencilCheck, cx } from './lib.js';
-import { Button, SharkAvatar, InlineEdit } from './components.js';
-import { PITCH_Q, DEMO_RAW, isDemoField, CHECKS, FIX, reasonsOf, fixOptions, inPitch, firstLines, BEATS } from './data.js';
-import { Teaser, SharkHead } from './arena.js';
+import { Button, SharkAvatar } from './components.js';
+import { PITCH_Q, DEMO_RAW, isDemoField, CHECKS } from './data.js';
+import { Teaser } from './arena.js';
 
-// "הצד שלך": the visitor, and the place beside them. Empty until the partner crosses; then he stays on every screen.
-export function Duo({ on = false, mood = 'calm', label = false, small = false, spotRef }) {
+// The user and the partner, side by side: on every screen after he crossed.
+export function Duo({ mood = 'calm', small = false }) {
   const box = small ? 'h-9 w-9' : 'h-[58px] w-[58px] md:h-[74px] md:w-[74px]';
-  return html`<span class="flex shrink-0 flex-col items-center gap-1.5">
-    <span class="flex items-center">
-      <span class=${cx('relative z-[1] grid place-items-center rounded-full bg-gold text-[#111a35] ring-[3px] ring-white', box)} aria-hidden="true"><${Icon} name="user-round" size=${small ? 20 : 38} /></span>
-      <span ref=${spotRef} class=${cx('-ms-2.5 block rounded-full', box, !on && 'border-2 border-dashed border-brand-300 bg-brand-50/60')}>${on && html`<img src=${`assets/shark/shark-${mood}.svg`} alt="הכריש השותף" draggable="false" class="h-full w-full rounded-full bg-white ring-[3px] ring-brand-300" />`}</span>
-    </span>
-    ${label && html`<span class=${cx('rounded-full px-2.5 py-0.5 text-[12.5px] font-bold', on ? 'bg-brand-600 text-white' : 'bg-canvas text-muted ring-1 ring-line')}>${on ? 'ביחד' : 'לבד'}</span>`}
+  return html`<span class="flex shrink-0 items-center">
+    <span class=${cx('relative z-[1] grid place-items-center rounded-full bg-gold text-[#111a35] ring-[3px] ring-white', box)} aria-hidden="true"><${Icon} name="user-round" size=${small ? 20 : 38} /></span>
+    <img src=${`assets/shark/shark-${mood}.svg`} alt="הכריש השותף" draggable="false" class=${cx('-ms-2.5 rounded-full bg-white ring-[3px] ring-brand-300', box)} />
   </span>`;
 }
 
@@ -102,61 +99,6 @@ export function Build({ a, setA, i, setI, onDone, onNoBiz }) {
           </form>`}
       ${!q.pick && (q.id === 'field' || isDemoField(a)) && html`<button type="button" onClick=${() => accept(DEMO_RAW[q.id])} class="mt-4 text-[13px] font-semibold text-faint hover:text-brand-600 cursor-pointer">במוקאפ: התשובה של יואב</button>`}
     </div>
-  </div>`;
-}
-
-// ---------- the fix: every reason gets one answer, and the pitch changes in front of the eyes ----------
-const LABEL = { who: 'למי', moment: 'מתי', pain: 'הבעיה', where: 'הלקוח הבא', think: 'מה עונים' };
-// i = 0..2 the reasons, 3 = the new pitch. save(kind, text) keeps the answer.
-export function Fix({ raw, a, said, lines, setLines, i, save, onNext }) {
-  const reasons = reasonsOf(raw);
-  const val = (kind) => (kind === 'who' && a.who === raw.who ? '' : inPitch(kind) ? a[kind] : said[kind]?.t) || '';
-  const [text, setText] = useState('');
-  useEffect(() => setText(''), [i]);
-  if (i >= reasons.length) return html`<${NewPitch} raw=${raw} lines=${lines} setLines=${setLines} onNext=${onNext} />`;
-  const r = reasons[i];
-  const f = FIX[r.kind];
-  const had = val(r.kind);
-  const pick = (v) => save(r.kind, v);
-  const opts = fixOptions(r.kind, r.kind === 'pain' ? a : raw);
-  return html`<div class="mx-auto grid min-h-full max-w-[1080px] items-center gap-6 px-4 py-5 md:grid-cols-[1.2fr_0.8fr] md:gap-10 md:px-8">
-    <div key=${i} class="rise min-w-0">
-      <div class="mb-5 flex items-center gap-3">
-        <${SharkHead} id=${['numbers', 'growth', 'clients'][r.who]} mood="doubt" size=${64} />
-        <p class="rounded-2xl rounded-ss-sm bg-[#101b3d] px-4 py-2.5 font-display text-[17px] font-bold leading-snug text-white md:text-[19px]">${r.say}</p>
-      </div>
-      <h1 class="fb-h1 mb-3 text-[30px] md:text-[38px]">${f.q}</h1>
-      <p class="mb-4 flex items-center gap-2.5 text-[17px] font-semibold text-brand-900"><${SharkAvatar} size=${44} mood="happy" />${f.tip}</p>
-      <div class="space-y-2">${opts.map((o) => html`<button key=${o} type="button" onClick=${() => pick(o)} class=${cx('flex min-h-[54px] w-full items-center rounded-2xl border-2 bg-white px-4 py-2.5 text-start text-[17px] font-bold leading-snug cursor-pointer hover:border-brand-600 hover:bg-[#f6f9ff]', had === o ? 'border-brand-600' : 'border-line')}>${o}</button>`)}</div>
-      <form class="mt-2.5 flex gap-2" onSubmit=${(e) => (e.preventDefault(), text.trim() && pick(text.trim()))}>
-        <input value=${text} onInput=${(e) => setText(e.target.value)} placeholder="או במילים שלך" aria-label=${`${f.q} במילים שלך`} class="h-[54px] min-w-0 flex-1 rounded-2xl border-2 border-line bg-white px-4 text-[17px] focus:border-brand-600 focus:outline-none" />
-        ${text.trim() && html`<${Button} type="submit" class="!h-[54px]">המשך<//>`}
-      </form>
-      ${r.kind === 'who' && html`<button type="button" onClick=${() => pick(raw.who)} class="mt-3 text-[15px] font-bold text-muted hover:text-ink cursor-pointer">להישאר עם "${raw.who}"</button>`}
-    </div>
-    <div class="fb-note relative !p-5 max-md:hidden" style=${{ '--tilt': '-0.8deg' }}>
-      <p class="mb-4 flex items-center gap-3 font-display text-[18px] font-bold text-brand-900"><${Duo} on small />הפיץ' שלנו</p>
-      <dl class="space-y-4">${reasons.map((x, k) => {
-        const v = k < i || val(x.kind) ? val(x.kind) || (x.kind === 'who' ? raw.who : '') : '';
-        return html`<div key=${x.kind}><dt class="text-[13px] font-bold text-muted">${LABEL[x.kind]}</dt>
-          <dd class="text-[17px] font-semibold leading-snug">${x.kind === 'who' && (!v || v !== raw.who) && html`<span class=${cx('block', v && 'text-[15px] text-muted line-through')}>${raw.who}</span>`}${v ? html`<span key=${v} class="slide-in block">${v}</span>` : x.kind !== 'who' && html`<span class=${cx('mt-1 block h-[1em] border-b-2 border-dashed', k === i ? 'border-brand-600' : 'border-ink/15')}></span>`}</dd></div>`;
-      })}</dl>
-    </div>
-  </div>`;
-}
-
-// Before and after, side by side. Every line of the new one can still be changed.
-function NewPitch({ raw, lines, setLines, onNext }) {
-  const old = firstLines(raw);
-  return html`<div class="mx-auto flex min-h-full max-w-[980px] flex-col justify-center px-4 py-6 md:px-8">
-    <div class="mb-5 flex items-center gap-4"><${Duo} on mood="happy" /><h1 class="fb-h1 text-[29px] leading-tight md:text-[40px]">אותו עסק. <span class="fb-marker">עכשיו מבינים למה לקנות.</span></h1></div>
-    <div class="grid gap-4 md:grid-cols-[0.72fr_1.28fr]">
-      <section class="rounded-3xl bg-white/60 p-5 ring-1 ring-line"><h2 class="mb-3 text-[15px] font-bold text-muted">לפני</h2><div class="space-y-2.5 text-[16px] leading-snug text-muted"><p>${old.who}</p><p>${old.why}</p></div></section>
-      <section class="rounded-3xl bg-white p-5 ring-2 ring-brand-600"><h2 class="mb-3 text-[15px] font-bold text-brand-600">אחרי</h2>
-        <div class="space-y-3 text-[18px] font-semibold leading-snug">${BEATS.filter((b) => b.id !== 'hi').map((b, k) => html`<div key=${b.id} class="rise" style=${{ animationDelay: `${200 + k * 160}ms` }}><${InlineEdit} value=${lines[b.id]} multiline onSave=${(v) => v.trim() && setLines({ ...lines, [b.id]: v.trim() })} /></div>`)}</div>
-      </section>
-    </div>
-    <div class="mt-6 flex flex-wrap items-center gap-4"><${Button} data-go onClick=${onNext} class="max-md:w-full">להיכנס שוב, הפעם ביחד<${Icon} name="arrow-left" size=${20} /><//></div>
   </div>`;
 }
 

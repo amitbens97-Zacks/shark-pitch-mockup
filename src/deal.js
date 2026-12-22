@@ -9,7 +9,6 @@ import { html, useState, useEffect, useMemo, Icon, cx, money, confetti } from '.
 import { Button, SharkAvatar } from './components.js';
 import { WEEK, MONTH_TASKS, HOURS, TODAY, PRICE, REMINDER, FIRST_CHARGE } from './data.js';
 import { BigShark, Says, Duo } from './pitch.js';
-import { EmptyChair } from './arena.js';
 import { bizOf } from './known.js';
 
 const dm = (d) => `${d.getDate()}.${d.getMonth() + 1}`;
@@ -205,9 +204,9 @@ export function Welcome({ s, hours, done, onNext, onHome }) {
   const { weeks } = useMemo(() => packMonth(hours, bizOf(s).tasks), [hours]);
   useEffect(() => confetti('chapter'), []);
   return html`<div class="mx-auto flex min-h-full max-w-[720px] flex-col items-center justify-center gap-4 px-5 py-8 text-center">
-    <div class="flex items-end gap-6"><span class="block w-[92px] opacity-70"><${EmptyChair} /></span><${Duo} on mood="happy" /></div>
+    <${Duo} mood="happy" />
     <h1 class="fb-h1 text-[34px] md:text-[42px]">שותפים, <span class="fb-marker">${bizOf(s).name}</span>.</h1>
-    <p class="-mt-1 text-[19px] font-bold">הכיסא שלי אצל הכרישים נשאר ריק. אני כאן.</p>
+    <p class="-mt-1 text-[19px] font-bold">מכאן עושים את זה ביחד.</p>
     <p class="text-[18px] text-ink-2">${base ? 'השלבים הראשונים כבר מלאים בחצי, מהפיץ\' שלנו.' : `מתחילים בשבוע 1: ${weeks[0].tasks.map((t) => t.t).join(', ')}.`}</p>
     <div class="flex flex-wrap justify-center gap-3">
       <${Button} onClick=${onNext}>${base ? 'לשלב 2: אני והעסק' : 'לשלב 6: שם ולוגו'}<${Icon} name="arrow-left" size=${20} /><//>

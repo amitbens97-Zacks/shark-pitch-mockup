@@ -167,9 +167,16 @@ const MOMENT = {
   football: ['אחרי משחק שבו הבן לא עלה לדקה', 'חודש לפני מבחני מעבר', 'כשנבחר ההרכב בתחילת העונה'],
   general: ['ברגע שזה קורה שוב, ונמאס להם', 'כשיש תאריך שמתקרב', 'אחרי שניסו משהו אחד, וזה לא עבד'],
 };
-export const whereList = (a) => WHERE[fieldOf(a).id];
-export const momentList = (a) => MOMENT[fieldOf(a).id] || MOMENT.general;
-export const whereOf = (a) => `${whereList(a).slice(0, 2).join(', ')}.`;
+// Why each place works, by its kind.
+const whyWhere = (t) =>
+  /המגרש/.test(t) ? 'הם רואים את הבעיה קורית מולם.' : /חברים|קודמים|היו אצלי|עזרתי|המלצות|קולגות/.test(t) ? 'מגיעים עם אמון. קל להתחיל מהם.' : /קבוצ/.test(t) ? 'שם כבר מדברים על זה, כל יום.' : /לינקדאין/.test(t) ? 'שם רואים מה העבודה שלך.' : 'הם פוגשים את הלקוחות האלה לפניך.';
+const WHY_MOMENT = { football: ['באותו ערב ההורה מחפש פתרון.', 'יש תאריך. כשיש תאריך, מחליטים.', 'פעם בשנה, ולכולם ביחד.'], general: ['הכאב טרי, וההחלטה קלה.', 'כשיש תאריך, מחליטים.', 'הם כבר יודעים שצריך עזרה.'] };
+export const whereList = (a) => WHERE[fieldOf(a).id].map((t) => ({ t, why: whyWhere(t) }));
+export const momentList = (a) => {
+  const id = MOMENT[fieldOf(a).id] ? fieldOf(a).id : 'general';
+  return MOMENT[id].map((t, i) => ({ t, why: WHY_MOMENT[id][i] }));
+};
+export const whereOf = (a) => `${WHERE[fieldOf(a).id].slice(0, 2).join(', ')}.`;
 const clean = (v) => String(v || '').trim().replace(/[.!\s]+$/, '');
 const words = (v) => clean(v).split(/\s+/).filter(Boolean);
 const PAINS = [...FIELDS, GENERAL].flatMap((f) => f.pain);

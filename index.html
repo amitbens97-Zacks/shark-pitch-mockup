@@ -120,6 +120,9 @@
       @keyframes popIn { from { opacity: 0; transform: scale(0.96) translateY(4px); } to { opacity: 1; transform: none; } }
       .pop-in { animation: popIn 0.18s ease-out backwards; }
       .rise { animation: rise 0.35s ease-out backwards; }
+      /* The partner arrives beside the user: a calm step in, no tricks. */
+      .beside-in { animation: besideIn .9s cubic-bezier(.22, 1, .36, 1) backwards; }
+      @keyframes besideIn { from { opacity: 0; transform: translateX(-34px); } to { opacity: 1; transform: none; } }
       .slide-in { animation: slideIn 0.3s ease-out backwards; }
       .grow { animation: grow 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards; transform-origin: top; }
       .pulse-dot { animation: pulseDot 1s infinite; }
