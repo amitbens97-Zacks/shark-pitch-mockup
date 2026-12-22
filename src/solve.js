@@ -12,9 +12,9 @@ const Quote = ({ children, class: cls = '' }) => html`<p class=${cx('rounded-2xl
 const bare = (t) => t.replace(/, ואני בפנים\.$/, '.');
 
 // Who is already in: one short line. Who is not: his condition, and the 4 things that meet it.
-export function Result({ game, said, onNext }) {
+export function Result({ a, game, onNext }) {
   const { ins, says } = game;
-  const why = (n) => (n.who === 2 && !strongOffer(said?.offer?.t || '') ? 'כי הבעיה אמיתית.' : n.yes);
+  const why = (n) => (n.who === 2 && !strongOffer(a.offer) ? 'כי הבעיה אמיתית.' : n.yes);
   const wait = NEEDS.filter((n) => !ins[n.who]);
   const inside = NEEDS.filter((n) => ins[n.who]);
   return html`<div class="mx-auto flex min-h-full max-w-[1000px] flex-col justify-center px-4 py-6 md:px-8">

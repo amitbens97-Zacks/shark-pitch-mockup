@@ -23,7 +23,7 @@ const CORE_ORDER = ['process', 'personal', 'own', 'online', 'group', 'camp'];
 
 export function bizOf(s) {
   const a = s.a || {};
-  const said = s.said || {};
+  const said = Object.fromEntries(Object.entries(s.said || {}).filter(([, x]) => x?.t)); // an unanswered question is not an answer
   const edits = s.edits || {};
   const demo = isDemoField(a);
   const f = fieldOf(a);
@@ -60,7 +60,7 @@ export function bizOf(s) {
   const inBasket = ladder.filter((p) => basket.includes(p.id));
 
   // A price that was already said in the pitch or on the stage.
-  const told = [a.why, a.how, a.pain, ...Object.values(said).map((x) => x.t)].join(' ').match(PRICE);
+  const told = [a.offer, a.why, a.how, a.pain, ...Object.values(said).map((x) => x.t)].join(' ').match(PRICE);
   const toldPrice = told ? Number(told[1].replace(/,/g, '')) : null;
 
   // ---- the client

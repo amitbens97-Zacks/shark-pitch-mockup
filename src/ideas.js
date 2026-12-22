@@ -150,7 +150,7 @@ const GENERAL = {
 };
 
 export const fieldOf = (a) => FIELDS.find((f) => f.re.test(a.field || '')) || GENERAL;
-// "איפה הלקוח הבא שלך?" and "מתי הם מחפשים אותך?": three ready answers per field.
+// "איפה הלקוח הבא שלך?": three ready answers per field.
 const WHERE = {
   football: ['קבוצות הווצאפ של ההורים במחלקה', 'ההורים שעומדים ליד המגרש בשבת', 'חברים של ילד שכבר מתאמן אצלי'],
   couples: ['קבוצות הורים בפייסבוק', 'זוגות שכבר היו אצלי בתהליך, וחברים שלהם', 'יועצות וגננות שפוגשות את הזוגות האלה'],
@@ -163,19 +163,10 @@ const WHERE = {
   business: ['קבוצות של בעלי עסקים בפייסבוק', 'לינקדאין', 'לקוחות קודמים, וחברים שלהם'],
   general: ['לקוחות קודמים, וחברים שלהם', 'קבוצות בפייסבוק שבהן כבר שואלים על זה', 'אנשי מקצוע שפוגשים את אותם לקוחות'],
 };
-const MOMENT = {
-  football: ['אחרי משחק שבו הבן לא עלה לדקה', 'חודש לפני מבחני מעבר', 'כשנבחר ההרכב בתחילת העונה'],
-  general: ['ברגע שזה קורה שוב, ונמאס להם', 'כשיש תאריך שמתקרב', 'אחרי שניסו משהו אחד, וזה לא עבד'],
-};
 // Why each place works, by its kind.
 const whyWhere = (t) =>
   /המגרש/.test(t) ? 'הם רואים את הבעיה קורית מולם.' : /חברים|קודמים|היו אצלי|עזרתי|המלצות|קולגות/.test(t) ? 'מגיעים עם אמון. קל להתחיל מהם.' : /קבוצ/.test(t) ? 'שם כבר מדברים על זה, כל יום.' : /לינקדאין/.test(t) ? 'שם רואים מה העבודה שלך.' : 'הם פוגשים את הלקוחות האלה לפניך.';
-const WHY_MOMENT = { football: ['באותו ערב ההורה מחפש פתרון.', 'יש תאריך. כשיש תאריך, מחליטים.', 'פעם בשנה, ולכולם ביחד.'], general: ['הכאב טרי, וההחלטה קלה.', 'כשיש תאריך, מחליטים.', 'הם כבר יודעים שצריך עזרה.'] };
 export const whereList = (a) => WHERE[fieldOf(a).id].map((t) => ({ t, why: whyWhere(t) }));
-export const momentList = (a) => {
-  const id = MOMENT[fieldOf(a).id] ? fieldOf(a).id : 'general';
-  return MOMENT[id].map((t, i) => ({ t, why: WHY_MOMENT[id][i] }));
-};
 export const whereOf = (a) => `${WHERE[fieldOf(a).id].slice(0, 2).join(', ')}.`;
 const clean = (v) => String(v || '').trim().replace(/[.!\s]+$/, '');
 const words = (v) => clean(v).split(/\s+/).filter(Boolean);
@@ -202,16 +193,18 @@ export function sharpen(id, text, a) {
   const f = fieldOf(a);
   if (id === 'who') {
     if (SHARP_WHO.test(t) && words(t).length >= 4) return null;
+    if (/\d|לפני|אחרי|ראשונ/.test(t) && words(t).length === 3) return null; // "נשים אחרי לידה"
     const everyone = ALL.test(t);
     let noun = clean(t.replace(/^ל(?=כל |כולם)/, '').replace(/^כל ה?/, ''));
     if (everyone || words(noun).length > 4) noun = everyone ? f.base : noun;
     const swap = f.swap.find(([re]) => re.test(noun));
     if (swap) noun = swap[1];
     const fem = /(^|\s)[הל]?(נשים|אמהות|בנות)/.test(noun);
+    const tails = /נשים|גברים|מבוגר|אמהות|אבות|הורים/.test(noun) && f.who.some(([x]) => /^בני \d/.test(x)) ? GENERAL.who : f.who; // no "נשים בנות 9-13"
     return {
       title: everyone ? `"${t}" זה רחב. כשמדברים לכולם, אף אחד לא מרגיש שזה עליו.` : `"${t}" זה כיוון טוב. עוד צעד אחד, ויראו בדיוק מי זה.`,
       ask: everyone ? 'נתחיל מקבוצה אחת. את מי הכי בא לך לפגוש מחר?' : 'אותו קהל, ברגע אחד מדויק:',
-      options: f.who.map(([tail, why]) => ({ t: `${noun} ${fem ? tail.replace('בני ', 'בנות ') : tail}`, why })),
+      options: tails.map(([tail, why]) => ({ t: `${noun} ${fem ? tail.replace('בני ', 'בנות ') : tail}`, why })),
     };
   }
   if (id === 'pain') {

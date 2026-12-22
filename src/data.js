@@ -1,9 +1,11 @@
 // "הפיץ' לכריש": one story in three acts (order and content approved by Amit, 22.12).
 // The problem it solves: "אני טוב במה שאני עושה, אבל אין לי מספיק לקוחות, ואני לא יודע למה".
-//   1. Signup → 4 short questions → the stage, ALONE, in the visitor's own words. The first shark asks a question he
-//      cannot answer (mostly: who is it for, exactly?), and only then the partner leaves their table and stands
-//      beside him for good. The next two sharks are answered TOGETHER → the pitch again, in the new words →
-//      usually one is in, and the other two have a condition: something the system builds with him.
+//   1. Signup → 5 short questions → the stage, ALONE, in the visitor's own words. The sharks ask, and every question
+//      gets two tries. After the second miss the partner gets up from their table and swims over to his side.
+//      They leave the room and get ready together (prep.js): why a precise audience matters, a direction HE chooses
+//      and develops, and the offer. Then they go in again, together → usually one is in, and the others have a
+//      condition: something the system builds with him.
+//      The partner never does it for him: he explains, offers, and answers. The visitor chooses and writes.
 //      Then: what we build for each condition (NEEDS) → one message to a real person, today.
 //   2. The partner's offer: all 12, shown one by one, for 1 ₪, and the payment opens on that same screen.
 //   3. Building: the steps, already filled from the pitch (known.js), the business plan and the plan for the month.
@@ -11,13 +13,13 @@
 //      back at the end of step 5 (plan → month → bot → deal).
 // Demo = the shared football coach (persona.md), addressed as "אתה".
 
-import { sayOfPain, sharpen, ideasFor, whereList, momentList } from './ideas.js';
+import { sayOfPain, sharpen, whereList } from './ideas.js';
 
 export const PARTNER = { name: 'הכריש', role: 'השותף העסקי' };
 export const DEMO = 'football';
 
 // ---------- act 1: the pitch to the sharks ----------
-// The name comes from the signup. These 4 are asked before round 1, with no help on purpose: the sharks react to
+// The name comes from the signup. These 5 are asked before round 1, with no help on purpose: the sharks react to
 // what the visitor really says. "today" decides what the third shark says and which message goes out at the end.
 export const TODAY_IS = [
   { id: 'few', t: 'כמעט אין פניות' },
@@ -28,6 +30,7 @@ export const PITCH_Q = [
   { id: 'today', q: 'מה קורה אצלך היום?', pick: TODAY_IS },
   { id: 'field', q: 'מה התחום שלך?', place: 'למשל: טיפול זוגי' },
   { id: 'who', q: 'למי מוכרים?', place: 'במילים שלך' },
+  { id: 'offer', q: 'מה מציעים להם?', place: 'למשל: 10 פגישות' },
   { id: 'why', q: 'למה דווקא אצלך?', place: 'למשל: 10 שנות ניסיון' },
 ];
 // The rows of step 2 that the pitch fills. "איך זה עובד" is asked there (HOW).
@@ -43,17 +46,18 @@ const WHY = [
   { t: '6 שנים מאמן במחלקת נוער', say: '6 שנים אימנתי במחלקת נוער', pro: true },
 ];
 // What Yoav answers alone, and what it became after the fix.
-export const DEMO_RAW = { name: 'יואב', today: 'few', field: 'אימוני כדורגל', who: 'ילדים', why: '8 שנים שחקן בליגה הלאומית, 6 שנים מאמן במחלקת נוער' };
-export const DEMO_PITCH = { ...DEMO_RAW, who: 'ילדים בני 9-13 שכבר משחקים במחלקת נוער', pain: 'מתאמן 3 פעמים בשבוע ועדיין יושב על הספסל' };
+export const DEMO_RAW = { name: 'יואב', today: 'few', field: 'אימוני כדורגל', who: 'ילדים', offer: 'אימונים אישיים', why: '8 שנים שחקן בליגה הלאומית, 6 שנים מאמן במחלקת נוער' };
+export const DEMO_PITCH = { ...DEMO_RAW, who: 'ילדים בני 9-13 שכבר משחקים במחלקת נוער', pain: 'מתאמן 3 פעמים בשבוע ועדיין יושב על הספסל', offer: '12 אימונים אישיים ב-2,700 ₪' };
 export const DEMO_HOW = 'אימונים אישיים, קבוצות קטנות של עד 6 ילדים';
 export const isDemoField = (a) => /כדורגל/.test(a.field || '');
 
-// The pitch: 5 lines. First person without gender. In the system the model writes them.
+// The pitch: 6 lines. First person without gender. In the system the model writes them.
 // whisper = what the partner says beside the line in round 2.
 export const BEATS = [
   { id: 'hi' },
   { id: 'open', whisper: 'פותחים בבעיה. לאט, שיראו אותה.' },
   { id: 'what', whisper: 'עכשיו למי. מדויק זה חזק.' },
+  { id: 'offer', whisper: 'את המחיר אומרים, ושותקים.' },
   { id: 'why', whisper: 'פה להאט. את זה אי אפשר להעתיק.' },
   { id: 'close', whisper: 'המשפט שהם יזכרו.' },
 ];
@@ -75,15 +79,17 @@ const whySay = (a) => joinHe(picks('why', a.why).map((w) => optOf(w)?.say || w))
 export const firstLines = (a) => ({
   hi: a.name && a.field ? hiOf(a) : '',
   who: a.who ? `זה בשביל ${forWho(a.who)}.` : '',
+  offer: a.offer ? `מה מקבלים? ${clean(a.offer)}.` : '',
   why: a.why ? `למה דווקא אצלי? ${whySay(a)}.` : '',
 });
 // Round 2: after the fix.
-export function scriptOf(a, said = {}) {
+export function scriptOf(a) {
   const pro = picks('why', a.why).some((w) => optOf(w)?.pro);
   return {
     hi: hiOf(a),
     open: a.pain ? sayOfPain(a.pain) || `הבעיה שחוזרת אצל הלקוחות שלי: ${clean(a.pain)}.` : '',
-    what: `זה בשביל ${forWho(a.who)}.${said.moment ? ` הם מחפשים אותי ${clean(said.moment.t)}.` : ''}`,
+    what: `זה בשביל ${forWho(a.who)}.`,
+    offer: a.offer ? `מה מקבלים? ${clean(a.offer)}.` : '',
     why: `למה דווקא אצלי? ${whySay(a)}.${pro && isDemoField(a) ? ' ברור לי מה מאמן בודק כשהוא בוחר הרכב.' : ''}`,
     close: isDemoField(a) ? 'ההורים לא קונים אימונים. הם קונים את השבת שבה הבן עולה בהרכב.' : 'הלקוחות שלי לא קונים שירות. הם קונים את היום שבו הבעיה הזאת מאחוריהם.',
   };
@@ -97,59 +103,114 @@ export const PANEL = [
   { id: 'clients', asks: 'מתי הם מחפשים אותך?', step: 4 },
 ];
 
-// ---------- the three challenges (Amit 22.12): alone at the first one, together from then on ----------
-// Order: who is it for (or: why now, when he was already precise) → why pay, and what is the offer → the next customer.
-// kind = which answer gets fixed. In the system the model writes the questions and the options from the answers.
-export const WHY_NOW = 'למה שיקנו עכשיו, ולא בעוד שנה?';
-export function challengesOf(raw) {
-  const broad = !!sharpen('who', raw.who, raw);
-  return [
-    broad ? { who: 0, kind: 'who', ask: `"${clean(raw.who)}" זה רחב מדי. מי זה, בדיוק?`, again: 'אז מי זה, בדיוק?' } : { who: 0, kind: 'moment', ask: `הבנתי למי זה. ${WHY_NOW}`, again: `אז ${WHY_NOW}` },
-    { who: 2, kind: 'pain', ask: 'אוקיי. ולמה שאשלם על זה?' },
-    raw.today === 'think'
-      ? { who: 1, kind: 'think', ask: 'אני הלקוח, ואני אומר: "אני אחשוב על זה". מה עונים לי?' }
-      : { who: 1, kind: 'where', ask: raw.today === 'start' ? 'ומאיפה יגיע הלקוח הראשון?' : 'נניח שהשתכנעתי. איך הייתי מגיע אליך?' },
-  ];
+// ---------- the offer: what you get, for how much, and what happens if it does not work ----------
+export const OFFER_Q = [
+  { id: 'what', q: 'מה מקבלים?', place: 'למשל: 10 פגישות אישיות' },
+  { id: 'price', q: 'בכמה?', place: 'למשל: 2,400' },
+  { id: 'safe', q: 'ומה אם זה לא עובד?', place: 'למשל: מחזירים את הכסף' },
+];
+const SAFE = /אחריות|מחזיר|החזר|לא משלמ|בלי תשלום|בלי לשלם|לא עובד|לא מתאים|עד ש|רק אחרי/;
+const MONEY = /(?:ב-?\s?)?(\d[\d,]{2,6})\s*(?:₪|ש"ח|שח|שקלים|שקל)?/;
+// The first thing that is missing, or null: a really good offer.
+export function offerGap(t) {
+  t = clean(t);
+  if (t.split(/\s+/).filter(Boolean).length < 2) return 'what';
+  if (!MONEY.test(t)) return 'price';
+  return SAFE.test(t) ? null : 'safe';
 }
-// What the partner brings to each one: tip = before the answer, gem = what else this answer is good for.
-export const HELP = {
-  who: { tip: 'לא מוותרים על אף אחד. בוחרים עם מי מדברים קודם.', gem: 'עם המשפט הזה ייפתחו גם הדף וגם הפוסטים שלך.' },
-  moment: { tip: 'קונים ברגע מסוים. בוא נמצא אותו.', gem: 'ברגע הזה גם כדאי לפרסם.' },
-  pain: { tip: 'לא משלמים על שירות. משלמים כדי שבעיה תיגמר.', gem: 'מעכשיו פותחים בזה כל שיחה.' },
-  offer: { tip: 'הצעה חזקה אומרת מה מקבלים, תוך כמה זמן, ומה קורה אם זה לא עובד.', gem: 'זה מה שמוריד את הפחד לשלם.', none: 'נבנה אותה ביחד, בשלב 8.' },
-  where: { tip: 'לא צריך להיות בכל מקום. מספיק אחד, שבו הם כבר נמצאים.', gem: 'ושם לא מוכרים. שואלים שאלה אחת.' },
-  think: { tip: 'לא מוותרים, וגם לא לוחצים. שואלים.', gem: 'ואז שותקים, ונותנים לו לענות.' },
+export const strongOffer = (t) => !offerGap(t);
+// The answer from the questions, split into the three fields of the prep, and back into one sentence.
+export function partsOf(t) {
+  const all = clean(t).split(/\.\s+/);
+  const k = Math.max(0, all.findIndex((x) => MONEY.test(x) && !SAFE.test(x))); // the price can come in a later sentence
+  let [first, ...rest] = [all.slice(0, k + 1).join(', '), ...all.slice(k + 1)];
+  if (MONEY.test(first) && SAFE.test(first)) {
+    const end = first.match(MONEY).index + first.match(MONEY)[0].length; // "… ב-4500, לא עובד? לא משלמים"
+    [first, rest] = [first.slice(0, end), [first.slice(end).replace(/^[,.\s]+/, ''), ...rest].filter(Boolean)];
+  }
+  const safe = rest.join('. ') || (SAFE.test(first) && !MONEY.test(first) ? first : '');
+  return { what: clean(first === safe ? '' : first.replace(MONEY, '')).replace(/[,\s]+$/, ''), price: (first.match(MONEY)?.[1] || '').replace(/,+$/, ''), safe };
+}
+export const offerOf = ({ what, price, safe }) => [`${clean(what)}${clean(price) ? ` ב-${clean(price).replace(/\s*(₪|ש"ח|שח|שקלים|שקל)$/, '')} ₪` : ''}`, clean(safe)].filter(Boolean).join('. ');
+const train = (a) => /כושר|פילאטיס|יוגה|אימונ|מתאמנ/.test(a.field || '');
+export const offerIdeas = (a) => {
+  const [many, one] = train(a) ? ['אימונים אישיים', 'האימון הראשון'] : ['פגישות אישיות', 'הפגישה הראשונה'];
+  const him = train(a);
+  return {
+    what: [`${isDemoField(a) ? 12 : 10} ${many}`, 'תהליך של 3 חודשים'],
+    price: [],
+    safe: [`${one} לא ${him ? 'מתאים' : 'מתאימה'}? מחזירים את כל הכסף`, `משלמים רק אחרי ${one}`],
+  };
 };
+export const PRICE_NOTE = (a) => (isDemoField(a) ? 'מחיר שוק לתוכנית כזאת: 1,800-3,900 ₪. את המחיר קובע אתה.' : 'מספר שנוח לך להגיד בקול. בשלב 3 נבדוק אותו מול השוק.');
+
+// ---------- the questions of the sharks (Amit 22.12): alone, two tries for each ----------
+// who (index 0) if the audience is broad → offer (2) if something is missing in it → the next customer (1), always.
+// A good answer moves on to the next one. Two misses = the partner gets up. In the system the model judges.
+const NEXT = (raw) =>
+  raw.today === 'think'
+    ? { who: 1, kind: 'think', ask: 'אני הלקוח, ואני אומר: "אני אחשוב על זה". מה עונים לי?' }
+    : { who: 1, kind: 'where', ask: raw.today === 'start' ? 'ומאיפה יגיע הלקוח הראשון?' : 'נניח שהשתכנעתי. איך הייתי מגיע אליך?' };
+export function questionsOf(raw) {
+  const gap = offerGap(raw.offer);
+  return [
+    sharpen('who', raw.who, raw) && { who: 0, kind: 'who', ask: `"${clean(raw.who)}" זה רחב מדי. מי זה, בדיוק?` },
+    gap && { who: 2, kind: 'offer', ask: gap === 'safe' ? 'ואם אני משלמת, וזה לא עובד?' : `"${clean(raw.offer)}" זה עוד לא הצעה. מה מקבלים, ובכמה?` },
+    NEXT(raw),
+  ].filter(Boolean);
+}
+export const nextQuestion = NEXT;
+// ok = it landed (v = what is kept). Otherwise say = the reaction: after the first try it also helps, by asking smaller.
+function addUp(old, v) {
+  if (!v) return old;
+  const names = /[א-ת]{3}/.test(v.split(MONEY)[0].replace(/המחיר|מחיר|עולה|רק/g, '')); // says what you get, not only how much
+  if (!MONEY.test(v)) {
+    const was = partsOf(old);
+    if (SAFE.test(v)) return offerOf({ ...was, safe: v });
+    return offerGap(old) === 'safe' || /לא יודע|אין לי/.test(v) || v.split(/\s+/).length < 2 ? old : offerOf({ ...was, what: v });
+  }
+  if (names) return SAFE.test(old) && !SAFE.test(v) ? `${v}. ${partsOf(old).safe}` : v;
+  const p = partsOf(old);
+  return offerOf({ what: p.what, price: v.match(MONEY)[1], safe: SAFE.test(v) ? clean(v.replace(MONEY, '')).replace(/^[.,\s]+/, '') : p.safe });
+}
+export function judge(kind, v, a, second) {
+  v = clean(v);
+  if (kind === 'who') {
+    if (v && !sharpen('who', v, a)) return { ok: true, v, say: 'עכשיו ברור לי מי זה.' };
+    return { say: second ? 'עדיין לא הבנתי מי זה.' : v ? 'עדיין רחב לי. תתאר אדם אחד. מה קורה לו עכשיו?' : 'אני מחכה. תתאר לי אדם אחד.' };
+  }
+  if (kind === 'offer') {
+    // The tries add up: first the price, and then what happens if it does not work.
+    const whole = addUp(a.offer, v);
+    const gap = offerGap(whole);
+    if (!gap) return { ok: true, v: whole, say: 'על זה כבר קשה לי להגיד לא.' };
+    return { v: whole, say: second ? 'ככה עוד קל לי להגיד לא.' : !v ? 'אני מחכה. מה מקבלים, ובכמה?' : gap === 'safe' ? 'ואם זה לא עובד, מה קורה?' : gap === 'price' ? 'לא שמעתי מחיר. בכמה זה?' : 'לא הבנתי מה מקבלים.' };
+  }
+  if (v.split(/\s+/).length >= 3) return { ok: true, v, say: kind === 'where' ? 'סוף סוף מקום אחד, וברור.' : 'על זה כבר הייתי צריך לענות.' };
+  return { say: second ? (kind === 'where' ? 'אז איך אמצא אותך?' : 'ככה הלקוח הולך הביתה.') : kind === 'where' ? 'תגיד לי מקום אחד. איפה בדיוק?' : 'במשפט אחד. מה שואלים אותו?' };
+}
 const THINK = [
   { t: 'מה חשוב לך לדעת לפני שמחליטים?', why: 'מגלה מה באמת עוצר אותו.' },
   { t: 'מה היה צריך לקרות כדי שזה יהיה כן?', why: 'הוא אומר לך בעצמו איך לסגור.' },
   { t: 'בוא נקבע עכשיו מתי מדברים שוב. יום שלישי מתאים?', why: 'השיחה לא נעלמת.' },
 ];
-export function helpOptions(kind, raw) {
-  if (kind === 'who') return sharpen('who', raw.who, raw)?.options || [];
-  if (kind === 'pain') return ideasFor('pain', raw);
-  return kind === 'moment' ? momentList(raw) : kind === 'where' ? whereList(raw) : THINK;
-}
-// Where an answer is kept: in the pitch itself, or beside it (said), for steps 3 and 4 (known.js).
-export const inPitch = (kind) => kind === 'who' || kind === 'pain';
-// How the answer sounds, said out loud together.
-export const sayOf = (kind, v, a) =>
-  ({ who: () => `זה בשביל ${forWho(v)}.`, moment: () => `הם מחפשים אותי ${clean(v)}.`, pain: () => sayOfPain(v) || `${clean(v)}. זה מה שנגמר כשעובדים איתי.`, where: () => `${clean(v)}. שם הם כבר נמצאים.`, offer: () => (v ? `${clean(v)}.` : 'עוד אין לי הצעה כזאת. אני בונה אותה עכשיו.') })[kind]?.() || v;
-export const DEMO_OFFER = '12 אימונים אישיים ב-2,700 ₪, תוך 3 חודשים. אם האימון הראשון לא מתאים, מחזירים את כל הכסף';
+// What the partner whispers inside the room, only when he is asked.
+export const ADVICE = {
+  where: { tip: 'לא צריך להיות בכל מקום. מספיק אחד, שבו הם כבר נמצאים.', options: whereList },
+  think: { tip: 'לא מוותרים, וגם לא לוחצים. שואלים.', options: () => THINK },
+};
 export const DEMO_SAID = { where: { t: 'קבוצות הווצאפ של ההורים במחלקה' } };
 
-// A really good offer: what you get with a number, and what happens if it does not work.
-export const strongOffer = (t) => clean(t).split(/\s+/).length >= 7 && /\d/.test(t) && /אחריות|מחזיר|החזר|לא משלמ|בלי לשלם|לא עובד|לא מתאים|עד ש/.test(t);
 // Who is in at the end. One is always in. Two only with a precise audience AND a really good offer (Amit).
 // The other ones have a condition, and every condition is something the system builds (NEEDS, same who).
-export function verdictOf(a, said) {
+export function verdictOf(a) {
   const broad = !!sharpen('who', a.who, a);
-  const strong = strongOffer(said.offer?.t || '');
+  const strong = strongOffer(a.offer);
   const ins = [!broad, false, broad || strong];
   const says = [
     ins[0] ? 'עכשיו אני יודע בדיוק למי זה. אני בפנים.' : 'תדייק למי זה, ואני בפנים.',
     conditionOf(a),
-    strong ? 'על הצעה כזאת קשה להגיד לא. אני בפנים.' : ins[2] ? 'את הבעיה הזאת אני מכירה מקרוב. אני בפנים.' : said.offer?.t ? 'תחזק את ההצעה, ואני בפנים.' : 'תבנה הצעה שקשה להגיד לה לא, ואני בפנים.',
+    strong ? 'על הצעה כזאת קשה להגיד לא. אני בפנים.' : ins[2] ? 'את הבעיה הזאת אני מכירה מקרוב. אני בפנים.' : 'תבנה הצעה שקשה להגיד לה לא, ואני בפנים.',
   ];
   return { ins, says, marks: ins.map((x) => (x ? 'in' : 'wait')), order: [1, ...[2, 0].sort((x, y) => ins[x] - ins[y])] };
 }
@@ -194,26 +255,42 @@ export const CONSULT = (a, said) => [
 ];
 
 // ---------- the stage ----------
-// The first 3 lines are said alone, in his own words. The last 3 are the same business, after the answers.
-export const SHOW = ['hi', 'who', 'why', 'open', 'what', 'close'];
-export const TOGETHER_AT = 3;
-export const REACT = {
-  hi: { who: 2, t: 'נעים מאוד.' },
-  who: { who: 0, t: 'אני רושם.', mood: 'doubt' },
-  why: { who: 1, t: 'שמענו.' },
-  open: { who: 2, t: 'עכשיו אני מבינה על מה משלמים.', time: 15 },
-  what: { who: 0, t: 'ככה מציגים עסק.', time: 15 },
-  close: { who: 2, t: 'את המשפט הזה אני אזכור.', mood: 'wow' },
-};
-// After each answer. A broad audience and a missing offer get an honest reaction.
-export function reactTo(kind, v, a) {
-  if (kind === 'who') return sharpen('who', v, a) ? 'עדיין רחב לי. נראה בסוף.' : 'עכשיו ברור לי מי זה.';
-  if (kind === 'offer') return strongOffer(v || '') ? 'על זה כבר קשה לי להגיד לא.' : v ? 'זאת התחלה. עדיין קל לי להגיד לא.' : 'אהבתי את הכנות. אבל בלי הצעה קשה לי להיכנס.';
-  return { moment: 'אז יש רגע שבו זה דחוף. הבנתי.', pain: 'על זה אני מוכנה לשלם.', where: 'סוף סוף מקום אחד, וברור.', think: 'על זה כבר הייתי צריך לענות.' }[kind];
+// Alone: his own words. Together: the same business after the prep, and one question on the way (ASK).
+export const ASK = 'ask';
+export const SHOW = { alone: ['hi', 'who', 'offer', 'why'], together: ['open', 'what', 'offer', ASK, 'close'] };
+export function reactOf(round, id, a) {
+  if (round === 'alone') return { hi: { who: 2, t: 'נעים מאוד.' }, who: { who: 0, t: 'אני רושם.', mood: 'doubt' }, offer: { who: 2, t: 'אוקיי.', mood: 'doubt' }, why: { who: 1, t: 'שמענו.' } }[id];
+  const broad = sharpen('who', a.who, a);
+  const strong = strongOffer(a.offer);
+  return {
+    open: { who: 2, t: 'עכשיו אני מבינה על מה משלמים.', time: 15 },
+    what: broad ? { who: 0, t: 'עדיין רחב לי.', mood: 'doubt' } : { who: 0, t: 'ככה מציגים עסק.', time: 15 },
+    offer: strong ? { who: 2, t: 'על זה כבר קשה לי להגיד לא.', mood: 'wow', time: 15 } : { who: 2, t: 'זאת התחלה. עדיין קל לי להגיד לא.', mood: 'doubt' },
+    close: { who: 1, t: 'את המשפט הזה אני אזכור.', mood: 'wow' },
+  }[id];
 }
-// The minute (Amit 16.12): it runs while he speaks and while he is stuck alone (then only `alone` seconds are
-// left). It waits while he types, and from the moment the partner is here nobody is rushed; the sharks add time.
-export const CLOCK = { start: 60, alone: 20, low: 5, rescue: 15 };
+// The minute (Amit 16.12): it runs while he speaks and at every try alone (`alone` seconds). It waits while he
+// types and while the "?" is open. Together nobody is rushed at the question, and the sharks add time.
+export const CLOCK = { start: 60, alone: 25, low: 5, rescue: 15 };
+
+// ---------- the prep, only the two of them (prep.js) ----------
+// Ready questions to the partner. pick = he says what he would do, and gives the choice back.
+export const PREP_ASK = {
+  pick: (o) => [
+    { q: 'איזה היית בוחר?', bot: o[0] ? `הייתי מתחיל מ"${o[0].t}". ${o[0].why} אבל אותם אתה מכיר, לא אני.` : 'את מי שהכי קל לך להגיע אליו מחר.' },
+    { q: 'זה לא קטן מדי?', bot: 'צריך כמה לקוחות בחודש, לא אלפים. אם עולים לך 3 שמות בראש, זה מספיק גדול.' },
+    { q: 'ומה עם כל השאר?', bot: 'הם עדיין יכולים לקנות. רק המשפט הראשון מדבר אל אדם אחד.' },
+  ],
+  grow: () => [
+    { q: 'ואם אני לא בטוח?', bot: 'תיזכר בשיחה האחרונה עם לקוח. מה היה המשפט הראשון שלו?' },
+    { q: 'אפשר כמה בעיות?', bot: 'אחת. זאת שחוזרת הכי הרבה. השאר ייכנסו אחר כך.' },
+  ],
+  offer: () => [
+    { q: 'איך קובעים מחיר?', bot: 'חושבים כמה שווה ללקוח שהבעיה תיגמר, ולא כמה שעות זה לוקח. ואז אומרים את המספר בקול. אם הקול רועד, מתאמנים.' },
+    { q: 'קשה לי להבטיח', bot: 'לא מבטיחים תוצאה. מבטיחים רק מה שתלוי בך. למשל את המפגש הראשון.' },
+    { q: 'מה הכי משכנע?', bot: 'השורה השלישית. היא מורידה מהלקוח את הסיכון, ומעט עסקים אומרים אותה.' },
+  ],
+};
 
 // ---------- the objection of the field, and its answer: step 4 drafts (known.js) ----------
 export const objectionOf = (a) =>

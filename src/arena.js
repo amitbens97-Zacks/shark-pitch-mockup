@@ -1,5 +1,5 @@
 // The studio and the sharks: our own characters, drawn in code. No names. Four sit at the table: three judge, and
-// the fourth is the partner. When he leaves, the lights go out, and his chair is gone when they are back.
+// the fourth is the partner. He gets up and swims to the visitor's side, and then his chair folds away.
 // Light on purpose: no SVG filters; only transforms and opacity move. The room is in studio.js.
 //   mood: listen | doubt | smile | wow | stern   talk: the mouth moves   look: where the eyes go (-1..1)
 import { html, useState, useEffect, Icon, cx } from './lib.js';
@@ -44,6 +44,7 @@ const BROW = { listen: [0, 0, 0], doubt: [-9, 0, 10], smile: [-5, -5, 0], wow: [
 // His surfboard: the yellow pencil from the partner's icon, leaning on the chair.
 const PencilBoard = () => html`<g transform="rotate(7 222 180)" stroke=${INK} stroke-width="3" stroke-linejoin="round"><path d="M211 62 L222 34 L233 62 Z" fill="#f1d9b5" /><path d="M218 45 L222 34 L226 45 Z" fill=${INK} /><rect x="211" y="62" width="22" height="206" fill="#f4c542" /><path d="M218 64 V266 M226 64 V266" stroke="#d9a21f" stroke-width="2.4" /><rect x="211" y="262" width="22" height="13" fill="#c3cbdb" /><path d="M211 275 H233 V286 Q233 292 227 292 H217 Q211 292 211 286 Z" fill="#8fb3ef" /></g>`;
 
+const EmptyChair = () => html`<svg viewBox="0 0 240 306" class="block h-auto w-full overflow-visible" aria-hidden="true"><ellipse cx="120" cy="296" rx="96" ry="9" fill="#0a1024" opacity=".35" /><${Chair} /><${Arm} x=${16} /><${Arm} x=${182} /></svg>`;
 // Only the head, for a quote beside it.
 export const SharkHead = ({ id, mood, size = 72, talk }) => html`<span class="block shrink-0 overflow-hidden rounded-full bg-[#2d68cc] ring-2 ring-white" style=${{ width: `${size}px`, height: `${size}px` }}><${PanelShark} id=${id} mood=${mood} talk=${talk} box=${id === 'partner' ? '32 6 176 176' : '38 -16 164 200'} /></span>`;
 
@@ -102,11 +103,12 @@ export function PanelShark({ id, mood = 'listen', talk = false, look = [0, 0], d
 }
 
 // spot: only this shark is lit, lean: this shark moves in on you (a question),
-// marks[i]: 'in' | 'wait' (he has a condition), dark: the lights go out (the partner leaves the table in the dark), doors: the entrance, time: {who, n, k} = this shark just added n seconds.
-// seat = the partner's place (index 3, on the right): 'on' | 'up' (standing) | null: he left, and his chair is gone.
+// marks[i]: 'in' | 'wait' (he has a condition), doors: the entrance, time: {who, n, k} = this shark just added n seconds.
+// seat = the partner's place (index 3, on the right): 'on' | 'up' (standing) | 'left' (the empty chair, while he swims) |
+// 'gone' (it folds away) | null (three chairs).
 export const PARTNER_SEAT = 3;
 const MARK = { in: ['אני בפנים!', 'bg-gold text-[#111a35]'], wait: ['תנאי אחד', 'bg-white text-[#111a35]'] };
-export function Arena({ moods = [], speak = null, spot = null, marks = [], doors = false, time = null, lean = null, seat = null, seatMood = 'listen', dark = false, class: cls = '' }) {
+export function Arena({ moods = [], speak = null, spot = null, marks = [], doors = false, time = null, lean = null, seat = null, seatMood = 'listen', seatRef, class: cls = '' }) {
   const talking = speak?.who;
   // The mouth moves about as long as the line takes to say.
   const [mouth, setMouth] = useState(false);
@@ -121,22 +123,22 @@ export function Arena({ moods = [], speak = null, spot = null, marks = [], doors
   const heat = ins * 40;
   const dash = ins ? `in${ins}` : null;
   // Columns, right to left: the partner's chair, then the three.
-  const total = seat ? 4 : 3;
+  const total = seat && seat !== 'gone' ? 4 : 3;
   const center = (w) => (100 * (w === PARTNER_SEAT ? 0.5 : total - 3 + w + 0.5)) / total;
   const at = speak ? center(speak.who) : 0;
   const side = at < 49 ? 'start' : at > 51 ? 'end' : 'mid';
   return html`<div class=${cx('relative isolate w-full overflow-hidden rounded-[26px] bg-[#101b3d] ring-[3px] ring-ink', cls)}>
     <${Studio} heat=${Math.max(0, heat)} dash=${dash} />
-    <div class=${cx('relative mx-auto flex flex-col justify-end px-2 pb-3.5 pt-[78px] md:px-5 md:pt-[70px]', seat ? 'max-w-[700px]' : 'max-w-[560px]')}>
+    <div class=${cx('relative mx-auto flex flex-col justify-end px-2 pb-3.5 pt-[78px] md:px-5 md:pt-[70px] transition-[max-width] duration-700', total === 4 ? 'max-w-[700px]' : 'max-w-[560px]')}>
       ${speak && html`<div class="absolute inset-x-2 top-2 z-10 h-[64px] md:inset-x-5 md:top-2.5 md:h-[58px]">
         <div key=${speak.t} class=${cx('pop-in flex h-full items-end', side === 'mid' ? 'justify-center' : side === 'end' && 'justify-end')} style=${side === 'start' ? { paddingInlineStart: `calc(${at}% - 38px)` } : side === 'end' ? { paddingInlineEnd: `calc(${100 - at}% - 38px)` } : {}}>
           <p role="status" class="min-w-[76px] rounded-2xl bg-white px-4 py-2 text-center font-display text-[15.5px] font-bold leading-snug text-ink shadow-lg md:text-[18px]">${speak.t}</p>
           <span class="absolute -bottom-1.5 h-4 w-4 rotate-45 bg-white" style=${{ insetInlineStart: `calc(${at}% - 8px)` }}></span>
         </div>
       </div>`}
-      <div class="grid items-end gap-1 md:gap-3" style=${{ gridTemplateColumns: seat ? '1fr 1fr 1fr 1fr' : '1fr 1fr 1fr' }}>
-        ${seat && html`<div class=${cx('relative transition-opacity duration-500', spot !== null && spot !== PARTNER_SEAT && 'opacity-35')}>
-          <div class=${cx('transition-transform duration-500', seat === 'up' && '-translate-y-3 scale-[1.06]')} style=${{ transformOrigin: '50% 100%' }}><${PanelShark} id="partner" mood=${seat === 'up' ? 'smile' : seatMood} talk=${mouth && talking === PARTNER_SEAT} look=${talking != null && talking !== PARTNER_SEAT ? [-1, 0] : [0, 0.6]} delay=${300} /></div>
+      <div class="grid items-end gap-1 transition-[grid-template-columns] duration-700 md:gap-3" style=${{ gridTemplateColumns: seat ? `${total === 4 ? 1 : 0}fr 1fr 1fr 1fr` : '1fr 1fr 1fr' }}>
+        ${seat && html`<div ref=${seatRef} class=${cx('relative min-w-0 transition-opacity duration-500', seat === 'gone' && 'opacity-0', spot !== null && spot !== PARTNER_SEAT && 'opacity-35')}>
+          ${seat === 'left' || seat === 'gone' ? html`<${EmptyChair} />` : html`<div class=${cx('transition-transform duration-500', seat === 'up' && '-translate-y-3 scale-[1.06]')} style=${{ transformOrigin: '50% 100%' }}><${PanelShark} id="partner" mood=${seat === 'up' ? 'smile' : seatMood} talk=${mouth && talking === PARTNER_SEAT} look=${talking != null && talking !== PARTNER_SEAT ? [-1, 0] : [0, 0.6]} delay=${300} /></div>`}
         </div>`}
         ${PANEL.map((p, i) => {
           const dim = spot !== null && spot !== i && !marks[i];
@@ -149,7 +151,6 @@ export function Arena({ moods = [], speak = null, spot = null, marks = [], doors
         })}
       </div>
     </div>
-    <span aria-hidden="true" class=${cx('pointer-events-none absolute inset-0 z-[15] bg-[#060a18] transition-opacity duration-[450ms]', dark ? 'opacity-100' : 'opacity-0')}></span>
     ${doors && html`<div class="absolute inset-0 z-20" aria-hidden="true">
       <span class="door-r absolute inset-y-0 right-0 w-1/2 border-l-[3px] border-[#0a1230] bg-[#6b3f23]"><span class="absolute inset-4 rounded-xl border-[3px] border-[#84502f]"></span><span class="absolute left-4 top-1/2 h-12 w-2.5 -translate-y-1/2 rounded-full bg-gold"></span></span>
       <span class="door-l absolute inset-y-0 left-0 w-1/2 border-r-[3px] border-[#0a1230] bg-[#6b3f23]"><span class="absolute inset-4 rounded-xl border-[3px] border-[#84502f]"></span><span class="absolute right-4 top-1/2 h-12 w-2.5 -translate-y-1/2 rounded-full bg-gold"></span></span>

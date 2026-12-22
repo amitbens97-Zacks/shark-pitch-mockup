@@ -1,16 +1,19 @@
-// Act 1, the screens with no stage: signup, with the four sharks beside it → 4 short questions, no help on purpose →
-// the stage (stage.js) → solve.js.
+// Act 1, the screens with no stage: signup, with the four sharks beside it → 5 short questions, no help on purpose →
+// the stage (stage.js) → the prep (prep.js) → the stage again → solve.js.
 import { html, useState, useEffect, useRef, Icon, PencilCheck, cx } from './lib.js';
 import { Button, SharkAvatar } from './components.js';
 import { PITCH_Q, DEMO_RAW, isDemoField, CHECKS } from './data.js';
 import { Teaser } from './arena.js';
 
-// The user and the partner, side by side: on every screen after he crossed.
-export function Duo({ mood = 'calm', small = false }) {
+// "הצד שלך": the visitor, and the place beside him. It waits empty until the partner swims into it.
+export function Duo({ on = true, mood = 'calm', label = false, small = false, spotRef }) {
   const box = small ? 'h-9 w-9' : 'h-[58px] w-[58px] md:h-[74px] md:w-[74px]';
-  return html`<span class="flex shrink-0 items-center">
-    <span class=${cx('relative z-[1] grid place-items-center rounded-full bg-gold text-[#111a35] ring-[3px] ring-white', box)} aria-hidden="true"><${Icon} name="user-round" size=${small ? 20 : 38} /></span>
-    <img src=${`assets/shark/shark-${mood}.svg`} alt="הכריש השותף" draggable="false" class=${cx('-ms-2.5 rounded-full bg-white ring-[3px] ring-brand-300', box)} />
+  return html`<span class="flex shrink-0 flex-col items-center gap-1.5">
+    <span class="flex items-center">
+      <span class=${cx('relative z-[1] grid place-items-center rounded-full bg-gold text-[#111a35] ring-[3px] ring-white', box)} aria-hidden="true"><${Icon} name="user-round" size=${small ? 20 : 38} /></span>
+      <span ref=${spotRef} class=${cx('-ms-2.5 block rounded-full', box, !on && 'border-2 border-dashed border-brand-300 bg-brand-50/60')}>${on && html`<img src=${`assets/shark/shark-${mood}.svg`} alt="הכריש השותף" draggable="false" class="h-full w-full rounded-full bg-white ring-[3px] ring-brand-300" />`}</span>
+    </span>
+    ${label && html`<span class=${cx('rounded-full px-2.5 py-0.5 text-[12.5px] font-bold transition-colors duration-500', on ? 'bg-brand-600 text-white' : 'bg-canvas text-muted ring-1 ring-line')}>${on ? 'ביחד' : 'לבד'}</span>`}
   </span>`;
 }
 
@@ -54,7 +57,7 @@ export function Start({ sub, known, onSub, onDone }) {
         ? html`<div class="flex max-w-[400px] flex-col gap-2.5">
             <button type="button" class=${way} onClick=${() => pick('google')}><span class="font-display text-[20px] font-black text-[#4285f4]">G</span>להירשם עם Google</button>
             <button type="button" class=${way} onClick=${() => pick('mail')}><${Icon} name="mail" size=${19} class="text-brand-600" />להירשם עם אימייל</button>
-            <span class="mt-1 inline-flex items-center gap-1.5 text-[15px] font-semibold text-muted"><${Icon} name="clock" size=${16} />בחינם, כ-5 דקות</span>
+            <span class="mt-1 inline-flex items-center gap-1.5 text-[15px] font-semibold text-muted"><${Icon} name="clock" size=${16} />בחינם, כ-7 דקות</span>
           </div>`
         : html`<div class="rise max-w-[400px] space-y-3">
             ${how === 'mail' && html`<input type="email" dir="ltr" class=${FIELD} placeholder="name@mail.com" aria-label="אימייל" />`}
@@ -70,7 +73,7 @@ export function Start({ sub, known, onSub, onDone }) {
   </div>`;
 }
 
-// ---------- the 4 questions: one per screen, no suggestions (the sharks react to what was really said) ----------
+// ---------- the 5 questions: one per screen, no suggestions (the sharks react to what was really said) ----------
 // i = the open question, kept by main.js (setI moves to another one), so "חזרה" goes back question by question.
 export function Build({ a, setA, i, setI, onDone, onNoBiz }) {
   const q = PITCH_Q[i];
