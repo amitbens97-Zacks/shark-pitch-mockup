@@ -3,11 +3,12 @@
 //     miss the partner gets up from their table and swims to the place that waits beside the visitor. For good.
 //     (Whoever answers everything alone gets him too: he chooses to come.) Then they go out to get ready: prep.js.
 //   Together: the same business after the prep. One question on the way: the visitor answers, and the partner
-//     beside him gives advice only when he is asked. Then the decisions.
+//     beside him gives advice when he is asked. A weak answer (weakAnswer): the shark is not convinced, and the partner
+//     steps in by himself, says what is missing and helps to answer again. Then the decisions.
 // Lines light up at speaking pace (nothing is recorded). Enter or space = the main button.
 import { html, useState, useEffect, useRef, Icon, cx, confetti } from './lib.js';
 import { Button, SharkAvatar } from './components.js';
-import { SHOW, ASK, CLOCK, ADVICE, BEATS, questionsOf, nextQuestion, judge, reactOf, verdictOf, firstLines, scriptOf } from './data.js';
+import { SHOW, ASK, CLOCK, ADVICE, BEATS, bestAdvice, weakAnswer, questionsOf, nextQuestion, judge, reactOf, verdictOf, firstLines, scriptOf } from './data.js';
 import { Arena, PARTNER_SEAT } from './arena.js';
 import { Duo } from './pitch.js';
 import { play, soundOn, setSound } from './sound.js';
@@ -40,12 +41,12 @@ const DOTS = html`<p class="font-display text-[34px] font-black leading-none tra
 
 // The room, the same for both times.
 // stack = on a phone the answer gets the whole width, under the two of them.
-function Room({ arena, clock, on, spotRef, met, hint, stack, children }) {
+function Room({ arena, clock, on, spotRef, met, hint, stack, duo = 'happy', children }) {
   return html`<div class="mx-auto flex min-h-full max-w-[900px] flex-col justify-center px-3 py-3 md:px-8">
     <div class="mx-auto w-full max-w-[740px]"><${Arena} ...${arena} /></div>
     <section class=${cx('relative z-10 mx-auto w-full max-w-[820px] rounded-3xl bg-white p-3.5 shadow-[0_18px_40px_-22px_rgba(45,62,102,.6)] ring-2 transition-shadow duration-700 md:p-4', met ? 'ring-brand-600' : 'ring-line', clock ? 'mt-4 !pt-7' : 'mt-2.5')}>
       ${clock}
-      <div class=${cx('flex min-h-[112px] gap-3.5 md:gap-5 md:items-center', stack ? 'max-md:flex-col max-md:items-stretch' : 'items-center')}><${Duo} on=${on} spotRef=${spotRef} label mood="happy" /><div class="min-w-0 flex-1">${children}</div></div>
+      <div class=${cx('flex min-h-[112px] gap-3.5 md:gap-5 md:items-center', stack ? 'max-md:flex-col max-md:items-stretch' : 'items-center')}><${Duo} on=${on} spotRef=${spotRef} label mood=${duo} /><div class="min-w-0 flex-1">${children}</div></div>
     </section>
     <div class="mt-2 flex h-8 items-center justify-center gap-2.5 text-[13.5px] font-semibold text-muted"><${SoundButton} />${hint && html`<span>אומרים בקול, בקצב של המילים. לא מקליטים.</span>`}</div>
   </div>`;
@@ -307,7 +308,9 @@ export function Together({ a, said: before, lines: own, past = null, from = null
   const w = useWords(show, lines);
   const later = useLater();
   useEnter();
-  const [ph, setPh] = useState(past ? 'end' : 'line'); // line | ask | said | decide | end
+  const [ph, setPh] = useState(past ? 'end' : 'line'); // line | ask | hmm | help | give | said | decide | end
+  const [weak, setWeak] = useState(null); // { v, tip }: the answer that did not land, and what the partner says about it
+  const [kept, setKept] = useState(null); // he stayed with it: shown here, and not carried on as an answer
   const [doors, setDoors] = useState(!past && !from);
   const [speak, setSpeak] = useState(null);
   const [mood, setMood] = useState(null);
@@ -352,13 +355,38 @@ export function Together({ a, said: before, lines: own, past = null, from = null
     setSpeak(null);
     w.start();
   };
-  const answer = (v) => {
+  const good = (v) => {
     setSaid((x) => ({ ...x, [ask.kind]: { t: v } }));
     setTip(false);
     setPh('said');
     setMood({ who: ask.who, mood: 'smile' });
     setSpeak({ who: ask.who, t: ask.kind === 'where' ? 'סוף סוף מקום אחד, וברור.' : 'על זה כבר הייתי צריך לענות.' });
     clock.give(ask.who, 15);
+  };
+  // First weak answer: he steps in, and they answer again. Second: he says what he would say, and the visitor decides.
+  const answer = (v) => {
+    const no = weakAnswer(ask.kind, v, a);
+    if (!no) return good(v);
+    const again = ph === 'help';
+    setTip(false);
+    setWeak({ ...no, v });
+    setText(v);
+    setPh('hmm');
+    setMood({ who: ask.who, mood: 'doubt' });
+    setSpeak({ who: ask.who, t: no.say });
+    play('down');
+    later(1900, () => {
+      setPh(again ? 'give' : 'help');
+      setMood(null);
+      setSpeak({ who: 1, t: 'קדימה, מחכים.' });
+      play('nod');
+    });
+  };
+  const keep = () => {
+    setKept(weak.v);
+    setPh('said');
+    setMood({ who: ask.who, mood: 'doubt' });
+    setSpeak({ who: ask.who, t: 'את זה עוד תצטרכו לדייק.' });
   };
   // One at a time: those with a condition first, and the good news last.
   const v = verdictOf(a);
@@ -376,8 +404,10 @@ export function Together({ a, said: before, lines: own, past = null, from = null
   };
   const two = v.ins.filter(Boolean).length === 2;
   const advice = ADVICE[ask.kind];
-  const moods = [0, 1, 2].map((i) => (ph === 'decide' || ph === 'end' ? (marks[i] === 'in' ? 'smile' : spot === i ? 'stern' : 'listen') : mood?.who === i ? mood.mood : ph === 'ask' && ask.who === i ? 'stern' : 'listen'));
-  return html`<${Room} met on hint=${ph === 'line'} stack=${ph === 'ask'}
+  const moods = [0, 1, 2].map((i) => (ph === 'decide' || ph === 'end' ? (marks[i] === 'in' ? 'smile' : spot === i ? 'stern' : 'listen') : mood?.who === i ? mood.mood : ['ask', 'help', 'give'].includes(ph) && ask.who === i ? 'stern' : 'listen'));
+  const ideas = weak ? bestAdvice(ask.kind, a, weak.v) : [];
+  const helping = ph === 'help' || ph === 'give';
+  return html`<${Room} met on duo=${helping ? 'alert' : 'happy'} hint=${ph === 'line'} stack=${ph === 'ask' || helping}
     clock=${ph === 'line' && html`<${Clock} left=${clock.left} hurry=${started && clock.left <= 10} waits=${clock.waits} />`}
     arena=${{ moods, speak, spot, marks, doors, lean: ph === 'ask' ? ask.who : null, time: ph === 'line' || ph === 'said' ? clock.plus : null }}>
     ${ph === 'line'
@@ -391,8 +421,18 @@ export function Together({ a, said: before, lines: own, past = null, from = null
                   <div class="flex flex-wrap gap-2">${advice.options(a).map((o) => html`<button key=${o.t} type="button" onClick=${() => setText(o.t)} title=${o.why} class="rounded-xl bg-brand-50 px-3 py-2 text-start text-[15.5px] font-bold leading-snug text-brand-900 ring-1 ring-brand-200 hover:bg-brand-100 cursor-pointer">${o.t}</button>`)}</div></div>`
               : html`<button type="button" onClick=${() => setTip(true)} class="mt-2.5 inline-flex items-center gap-2 text-[16px] font-bold text-brand-600 hover:underline cursor-pointer"><${SharkAvatar} size=${30} mood="happy" />מה היית עונה?</button>`}
           </div>`
+        : ph === 'hmm'
+          ? html`<p class="font-display text-[21px] font-bold leading-snug text-muted md:text-[25px]">${weak.v}</p>`
+          : helping
+            ? html`<div key=${ph}>
+                <div role="status" class="step-in mb-3 flex items-center gap-3 rounded-2xl bg-brand-600 px-4 py-3 text-white"><p class="min-w-0 flex-1 text-[16.5px] font-semibold leading-snug md:text-[18px]"><b class="block font-display text-[20px] font-black md:text-[22px]">${ph === 'help' ? 'רגע, תנו לנו שנייה.' : 'ככה הייתי אומר:'}</b>${ph === 'help' ? weak.tip : `"${ideas[0].t}"`}</p></div>
+                ${ph === 'help'
+                  ? html`<${Answer} text=${text} setText=${setText} go=${answer} label="לענות שוב" />
+                      <div class="mt-3 flex flex-wrap gap-2">${ideas.map((o) => html`<button key=${o.t} type="button" data-idea onClick=${() => setText(o.t)} class="rounded-xl bg-brand-50 px-3 py-2 text-start text-[15.5px] font-bold leading-snug text-brand-900 ring-1 ring-brand-200 hover:bg-brand-100 cursor-pointer">${o.t}</button>`)}</div>`
+                  : html`<div class="flex flex-wrap items-center gap-3"><${Button} data-go onClick=${() => good(ideas[0].t)} class="max-md:w-full">כן, זאת התשובה שלנו<//><${Button} variant="text" onClick=${keep}>להישאר עם שלי<//></div>`}
+              </div>`
         : ph === 'said'
-          ? html`<div class="flex flex-wrap items-center gap-3"><p class="rise min-w-0 flex-1 basis-[260px] font-display text-[21px] font-bold leading-snug md:text-[25px]">${said[ask.kind]?.t}</p><${Button} data-go onClick=${forward} class="max-md:w-full">המשפט האחרון<${Icon} name="arrow-left" size=${20} /><//></div>`
+          ? html`<div class="flex flex-wrap items-center gap-3"><p class="rise min-w-0 flex-1 basis-[260px] font-display text-[21px] font-bold leading-snug md:text-[25px]">${kept || said[ask.kind]?.t}</p><${Button} data-go onClick=${forward} class="max-md:w-full">המשפט האחרון<${Icon} name="arrow-left" size=${20} /><//></div>`
           : ph === 'end'
             ? html`<div class="flex flex-wrap items-center gap-3">
                 <p class="min-w-0 flex-1 basis-[260px] text-[17px] font-semibold leading-snug md:text-[19px]"><b class="block font-display text-[24px] font-black md:text-[29px]">${two ? 'שניים בפנים!' : 'אחד בפנים!'}</b>${two ? 'לשלישי יש תנאי אחד. נעמוד גם בו.' : 'לשניים האחרים יש תנאי. נעמוד גם בהם.'}</p>

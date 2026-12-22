@@ -13,7 +13,8 @@
 //      back at the end of step 5 (plan → month → bot → deal).
 // Demo = the shared football coach (persona.md), addressed as "אתה".
 
-import { sayOfPain, whoAndPain, sharpen, whereList } from './ideas.js';
+import { sayOfPain, whoAndPain, oneOf, sharpen, unclear, dunno, whereList } from './ideas.js';
+import { NO_MEET } from './aims.js';
 
 export const PARTNER = { name: 'הכריש', role: 'השותף העסקי' };
 export const DEMO = 'football';
@@ -47,7 +48,7 @@ const WHY = [
 ];
 // What Yoav answers alone, and what it became after the fix.
 export const DEMO_RAW = { name: 'יואב', today: 'few', field: 'אימוני כדורגל', who: 'ילדים', offer: 'אימונים אישיים', why: '8 שנים שחקן בליגה הלאומית, 6 שנים מאמן במחלקת נוער' };
-export const DEMO_PITCH = { ...DEMO_RAW, who: 'ילדים בני 9-13 שכבר משחקים במחלקת נוער', pain: 'מתאמן 3 פעמים בשבוע ועדיין יושב על הספסל', offer: '12 אימונים אישיים ב-2,700 ₪' };
+export const DEMO_PITCH = { ...DEMO_RAW, who: 'ילדים בני 9-13 שכבר משחקים במחלקת נוער', pain: 'מתאמנים 3 פעמים בשבוע, ובשבת יושבים על הספסל', offer: '12 אימונים אישיים ב-2,700 ₪' };
 export const DEMO_HOW = 'אימונים אישיים, קבוצות קטנות של עד 6 ילדים';
 export const isDemoField = (a) => /כדורגל/.test(a.field || '');
 
@@ -117,7 +118,6 @@ const MEET = '(?:אימונ|אימון|פגיש|מפגש|שיעור|טיפול|�
 const NUM = '(?:\\d{1,3}|שני|שתי|שלוש|שלושה|ארבע|ארבעה|חמש|חמישה|שש|שישה|שבע|שבעה|שמונה|תשע|תשעה|עשר|עשרה)';
 const COUNT = new RegExp(`(?:^|\\s)(${NUM}) (?=${MEET})|${MEET} (?:אחד|אחת)(?=\\s|[,.]|$)|(?:פעם|פעמיים|פעמים) בשבוע`);
 // Things, and work that is not given in meetings: there the number of meetings says nothing.
-const NO_MEET = /מוצר|חנות|עוג|אפי|תכשיט|נרות|בגד|אופנה|רהיט|פרח|סבון|צילום|צלמ|עיצוב|בניית|אתרים|שיפוצ|תרגום|קייטרינג|הפקת|מכירת/;
 export const byMeeting = (a) => !NO_MEET.test(a?.field || '');
 // The first thing that is missing, or null: a really good offer.
 export function offerGap(t, a) {
@@ -205,6 +205,46 @@ function addUp(old, v, a) {
   const p = partsOf(old);
   return offerOf({ ...p, price: v.match(MONEY)[1], safe: SAFE.test(v) ? clean(v.replace(MONEY, '')).replace(/^[.,\s]+/, '') : p.safe });
 }
+// ---------- an answer that is not good enough, and why (Amit 22.12) ----------
+// The same check alone and together. tip = what the partner says when he is already on this side and steps in.
+const PLACE = /קבוצ|פייסבוק|אינסטגרם|טיקטוק|לינקדאין|ו?וו?אטסאפ|וו?צאפ|יוטיוב|גוגל|גן |גנים|גינ|פארק|בית ספר|בתי ספר|כיתה|מגרש|מחלקה|מועדון|חוג|מכון|סטודיו|רופא|וטרינר|מטפל|פיזיו|יועצ|גננ|מור(ה|ים|ות)|חבר|לקוח|המלצ|שכונ|שכנ|מרכז|מתנ|חנות|קניון|שוק|יריד|כנס|אירוע|משרד|עבודה|קהיל|הורים|מרפא|קופת|בניי?ן|עירונ|בריכ|ספרי|בית קפה|אולמ|סוכנ|קבל[נן]|משפח|פורומ|פודקאסט|ניוזלטר|דוכן|לוח מודעות/;
+const BROAD_PLACE = /בכל מקום|אינטרנט|ברשת|רשתות|פרסו|שיווק|קמפיין|ממומן|מפה לאוזן|פה לאוזן|כולם|כל מקום|מודעות$/;
+const ONLY_NET = /^(ב|דרך |ה)?(פייסבוק|אינסטגרם|טיקטוק|גוגל|יוטיוב|לינקדאין|וו?צאפ|וו?אטסאפ|קבוצות|חברים|לקוחות)$/;
+export function weakAnswer(kind, v, a) {
+  v = clean(v);
+  if (kind === 'where') {
+    if (whereList(a).some((o) => o.t === v)) return null;
+    if (dunno(v)) return { id: 'none', say: 'אז איך אמצא אותך?', tip: 'לא צריך להיות בכל מקום. מספיק אחד, שבו הם כבר נמצאים.' };
+    if (unclear(v)) return { id: 'mash', say: 'לא הבנתי את התשובה.', tip: 'הם לא הבינו. מקום אחד, במילים פשוטות.' };
+    if (ONLY_NET.test(v)) return { id: 'wide', say: 'זה ענק. איפה שם, בדיוק?', tip: `"${v}" זה כיוון נכון, אבל רחב. צריך מקום אחד, בשם.` };
+    if (BROAD_PLACE.test(v)) return { id: 'wide', say: 'זה עוד לא מקום.', tip: 'זה עדיין בכל מקום. איפה אפשר לפגוש אותם כבר השבוע?' };
+    if (!PLACE.test(v)) return { id: 'off', say: 'שאלתי איפה. לא שמעתי מקום.', tip: 'הם שאלו איפה. צריך לענות במקום אחד, שהלקוח כבר נמצא בו.' };
+    return null;
+  }
+  if (dunno(v)) return { id: 'none', say: 'ככה הלקוח הולך הביתה.', tip: 'לא מוותרים, וגם לא לוחצים. שואלים שאלה אחת.' };
+  if (unclear(v)) return { id: 'mash', say: 'לא הבנתי את התשובה.', tip: 'הם לא הבינו. שאלה אחת, במילים פשוטות.' };
+  if (/הנחה|פחות|להוריד|זול|מבצע|חינם/.test(v)) return { id: 'cut', say: 'כבר הנחה? עוד לא אמרתי שזה יקר.', tip: 'הנחה עכשיו מורידה לנו את הערך. קודם שואלים מה עצר אותו.' };
+  if (/עכשיו או|נגמר|תפסיד|חבל|אחרון|חייב/.test(v)) return { id: 'push', say: 'עכשיו אני רק רוצה לברוח.', tip: 'לחץ מרחיק אותו. שאלה אחת תעשה יותר.' };
+  if (!/\?|(^|\s)[ושב]?(מה|איך|מתי|האם|למה|איזה|איזו|מי|כמה|נקבע|לקבוע)(\s|$)/.test(v)) return { id: 'off', say: 'ככה אני הולך הביתה, ולא חוזר.', tip: 'ככה השיחה נגמרת. צריך לסיים בשאלה, כדי שהוא יענה.' };
+  return v.split(/\s+/).length < 3 ? { id: 'short', say: 'זה קצר מדי. מה השאלה?', tip: 'שאלה שלמה, שקל לענות עליה.' } : null;
+}
+// The place closest to what he wrote comes first: "פייסבוק" → the group on Facebook.
+export const bestAdvice = (kind, a, v) => {
+  const list = ADVICE[kind].options(a);
+  const words = clean(v).replace(/^ב/, '').split(/\s+/).filter((w) => w.length > 3);
+  const near = (o) => words.some((w) => o.t.includes(w.replace(/^ב/, '').slice(0, 5)));
+  return [...list.filter(near), ...list.filter((o) => !near(o))];
+};
+// The offer in the prep, field by field: null, or what the partner says about it.
+export function weakOffer(id, v, a) {
+  v = clean(v);
+  if (!v) return null;
+  if (id === 'what') return unclear(v) ? 'לא הבנתי מה הם מקבלים. מה קורה אצלך בפועל?' : v.split(/\s+/).length < 2 && v.length < 14 ? `"${v}" זה עוד כללי. מה בדיוק מקבלים?` : null;
+  if (id === 'count') return new RegExp(`^${NUM}$`).test(v) && Number(v) !== 0 ? null : 'כאן צריך מספר. כמה פעמים נפגשים?';
+  if (id === 'price') return Number(v.replace(/[^\d.]/g, '')) >= 20 && !/[א-ת]/.test(v.replace(/ש"ח|שח|שקלים|שקל/g, '')) ? null : `כאן צריך מחיר אחד, במספר.${/תלוי|משתנה/.test(v) ? ' "תלוי" גורם להם לברוח.' : ''}`;
+  if (/100%|תוצאות? מובטח|מבטיח תוצא|בטוח שיצליח/.test(v)) return 'תוצאה אי אפשר להבטיח. מבטיחים רק מה שתלוי בנו.';
+  return unclear(v) || !(SAFE.test(v) || /ניסיון|חינם|מפסיק|להפסיק|לבטל|ביטול|מתחייב|נמשיך|ממשיכ|מתקנ|מחליפ|החלפה/.test(v)) ? 'זה עוד לא עונה להם. מה הם מקבלים אם זה לא עובד?' : null;
+}
 export function judge(kind, v, a, second) {
   v = clean(v);
   if (kind === 'who') {
@@ -213,13 +253,14 @@ export function judge(kind, v, a, second) {
   }
   if (kind === 'offer') {
     // The tries add up: first the price, and then what happens if it does not work.
-    const whole = addUp(a.offer, v, a);
+    const whole = unclear(v) && !/\d/.test(v) ? a.offer : addUp(a.offer, v, a);
     const gap = offerGap(whole, a);
     if (!gap) return { ok: true, v: whole, say: 'על זה כבר קשה לי להגיד לא.' };
     return { v: whole, say: second ? 'ככה עוד קל לי להגיד לא.' : !v ? `אני מחכה. ${byMeeting(a) ? 'כמה מפגשים, ובכמה?' : 'מה מקבלים, ובכמה?'}` : gap === 'safe' ? 'ואם זה לא עובד, מה קורה?' : gap === 'count' ? 'עדיין כללי. כמה מפגשים זה?' : gap === 'price' ? 'לא שמעתי מחיר. בכמה זה?' : 'לא הבנתי מה מקבלים.' };
   }
-  if (v.split(/\s+/).length >= 3) return { ok: true, v, say: kind === 'where' ? 'סוף סוף מקום אחד, וברור.' : 'על זה כבר הייתי צריך לענות.' };
-  return { say: second ? (kind === 'where' ? 'אז איך אמצא אותך?' : 'ככה הלקוח הולך הביתה.') : kind === 'where' ? 'תגיד לי מקום אחד. איפה בדיוק?' : 'במשפט אחד. מה שואלים אותו?' };
+  const weak = weakAnswer(kind, v, a);
+  if (!weak) return { ok: true, v, say: kind === 'where' ? 'סוף סוף מקום אחד, וברור.' : 'על זה כבר הייתי צריך לענות.' };
+  return { weak, say: second ? weak.say : kind === 'where' ? 'תגיד לי מקום אחד. איפה בדיוק?' : 'במשפט אחד. מה שואלים אותו?' };
 }
 const THINK = [
   { t: 'מה חשוב לך לדעת לפני שמחליטים?', why: 'מגלה מה באמת עוצר אותו.' },
@@ -278,13 +319,14 @@ export function messageOf(a, to, kind, tone = '') {
   const you = 'וישר חשבתי עליך.';
   // Then exactly the people we chose together, with the problem we chose. Never a general sentence (Amit 22.12).
   const them = `זה מיועד ל${whoAndPain(a)}`;
-  const ask = 'עולה לך מישהו כזה לראש? גם שם אחד יעזור לי מאוד.';
+  const one = `יש לך בראש ${oneOf(a.who)}?`; // the question is about the same people too
+  const ask = `${one} גם שם אחד יעזור לי מאוד.`;
   const start = kind === 'past' ? `פתחתי משהו חדש${PERSON.test(clean(a.field)) || thing.includes(clean(a.field)) ? '' : ` ב${clean(a.field)}`}: ${thing}` : biz;
   if (kind === 'think') {
     const now = `מאז השיחה שלנו דייקתי את ההצעה: ${thing} ל${forWho(a.who)}.`;
     return tone === 'short' ? `${hey}, ${now}\nנשארה לך שאלה פתוחה? אענה כאן, בלי לחץ.` : `${hi}\n${now}\nכשאומרים "אני אחשוב על זה", בדרך כלל נשארה שאלה אחת פתוחה. מה השאלה שלך? אענה כאן, בלי לחץ.`;
   }
-  if (tone === 'short') return `${hey}, ${start}, ${you}\n${them}\n${kind === 'direct' ? 'זה מוכר לך?' : 'עולה לך מישהו כזה לראש?'}`;
+  if (tone === 'short') return `${hey}, ${start}, ${you}\n${them}\n${kind === 'direct' ? 'זה מוכר לך?' : one}`;
   if (kind === 'past') return `${hi} איך הולך מאז שעבדנו ביחד?\n${start}, ${you}\n${them}\n${ask}`;
   if (kind === 'direct') return `${hi}\n${start}, ${you}\n${them}\nזה מוכר לך? אם כן, אשמח להקשיב 10 דקות ולהגיד מה הייתי עושה במקומך. ואם לא, הכול טוב.`;
   return `${hi}\n${start}, ${you}\n${them}\n${ask}`;
@@ -320,13 +362,13 @@ export const CLOCK = { start: 60, alone: 25, low: 5, rescue: 15 };
 // ---------- the prep, only the two of them (prep.js) ----------
 // Ready questions to the partner. pick = he says what he would do, and gives the choice back.
 export const PREP_ASK = {
-  pick: (o) => [
-    { q: 'איזה היית בוחר?', bot: o[0] ? `הייתי מתחיל מ"${o[0].t}". ${o[0].why} אבל אותם אתה מכיר, לא אני.` : 'את מי שהכי קל לך להגיע אליו מחר.' },
+  who: (o) => [
+    { q: 'איזה היית בוחר?', bot: o[0] ? `הייתי מתחיל מ"${o[0].t}". ${o[0].why || ''} אבל אותם אתה מכיר, לא אני.` : 'את מי שהכי קל לך להגיע אליו מחר.' },
     { q: 'זה לא קטן מדי?', bot: 'צריך כמה לקוחות בחודש, לא אלפים. אם עולים לך 3 שמות בראש, זה מספיק גדול.' },
     { q: 'ומה עם כל השאר?', bot: 'הם עדיין יכולים לקנות. רק המשפט הראשון מדבר אל אדם אחד.' },
   ],
-  grow: () => [
-    { q: 'ואם אני לא בטוח?', bot: 'תיזכר בשיחה האחרונה עם לקוח. מה היה המשפט הראשון שלו?' },
+  pain: () => [
+    { q: 'איך בוחרים?', bot: 'את המשפט ששמעת הכי הרבה פעמים. תיזכר בשיחה האחרונה עם לקוח.' },
     { q: 'אפשר כמה בעיות?', bot: 'אחת. זאת שחוזרת הכי הרבה. השאר ייכנסו אחר כך.' },
   ],
   offer: () => [
