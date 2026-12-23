@@ -1,8 +1,10 @@
 // After the stage: "מה צריך בשביל זה?" → every condition, and what we build to meet it → the third shark's condition
 // (bring one customer) starts today, with one message to somebody who already knows him → the offer.
 import { html, useState, useEffect, useRef, Icon, cx } from './lib.js';
-import { Button, SharkAvatar } from './components.js';
-import { NEEDS, PANEL, BEATS, SEND_TO, CONSULT, sendList, messageOf, conditionOf, strongOffer } from './data.js';
+import { Button } from './components.js';
+import { NEEDS, PANEL, BEATS, SEND_TO, CONSULT, sendList, messageOf, strongOffer } from './data.js';
+import { conditionOf } from './react.js';
+import { Talk, TalkButton } from './talk.js';
 import { SharkHead } from './arena.js';
 import { Duo } from './pitch.js';
 import { shareCard, shareText } from './sharecard.js';
@@ -77,7 +79,7 @@ export function Today({ s, to, setTo, sent, onSent, wa, onWa, onNext }) {
   return html`<div class="mx-auto flex min-h-full max-w-[1040px] flex-col justify-center px-4 py-5 md:px-8">
     <div class="grid items-start gap-6 md:grid-cols-[0.92fr_1.08fr] md:gap-10">
       <div>
-        <div class="mb-4 flex items-center gap-3"><${SharkHead} id="growth" mood="listen" size=${56} /><${Quote}>${conditionOf(a)}<//></div>
+        <div class="mb-4 flex items-center gap-3"><${SharkHead} id="growth" mood="listen" size=${56} /><${Quote}>${conditionOf(a, said)}<//></div>
         <h1 class="fb-h1 mb-2 text-[30px] leading-tight md:text-[40px]">מתחילים <span class="fb-marker">מאדם אחד.</span></h1>
         <p class="mb-5 text-[17px] font-semibold leading-snug text-ink-2 md:text-[18px]">הלקוח הבא מגיע הכי מהר דרך מי שכבר מכיר אותך. ההודעה מספרת שהעסק שלך קיים, ושואלת שאלה אחת.</p>
         <p class="mb-2 text-[16px] font-bold">למי שולחים?</p>
@@ -96,8 +98,9 @@ export function Today({ s, to, setTo, sent, onSent, wa, onWa, onNext }) {
         </div>
         ${sent && html`<p class="slide-in mt-3 rounded-xl bg-brand-50 px-3.5 py-2.5 text-[16px] font-bold text-brand-900">יופי. כשעונים לך, חוזרים אליי ומחליטים ביחד מה לכתוב.</p>`}
         ${ask
-          ? html`<${Consult} a=${a} said=${said} kind=${kind} to=${to} wa=${wa} onWa=${onWa} onUse=${(t) => (setOwn(t), toast('ההודעה הוחלפה.'))} />`
-          : html`<button type="button" onClick=${() => setAsk(true)} class="mt-3 flex w-full items-center gap-3 rounded-2xl bg-white px-3.5 py-2 text-start text-[17px] font-bold ring-[1.5px] ring-brand-300 hover:bg-brand-50 cursor-pointer"><${SharkAvatar} size=${42} mood="happy" />להתייעץ איתי על ההודעה<${Icon} name="arrow-left" size=${19} class="ms-auto text-brand-600" /></button>`}
+          ? html`<${Talk} class="mt-3" ctx=${{ at: 'msg', a, said, to, kind, lines, msg: text }} ready=${CONSULT(a, said).map((c) => ({ q: c.q, bot: c.bot, msg: c.tone && messageOf(a, to, kind, c.tone) }))} first="מה לשנות? או מה מטריד אותך?" place="לכתוב לי כל דבר על ההודעה" onUse=${(u) => (setOwn(u.v), toast('ההודעה הוחלפה.'))}
+              foot=${html`<button type="button" onClick=${onWa} class="mt-3 inline-flex items-center gap-1.5 text-[14.5px] font-bold text-ink-2 hover:text-brand-600 cursor-pointer"><${Icon} name="message-circle" size=${16} class="text-[#1fa855]" />${wa ? 'אני אצלך גם בווצאפ' : 'לקחת אותי גם לווצאפ'}</button>`} />`
+          : html`<${TalkButton} class="mt-3 w-full rounded-2xl bg-white px-3.5 py-2 ring-[1.5px] ring-brand-300 hover:bg-brand-50 !no-underline" onClick=${() => setAsk(true)}>להתייעץ איתי על ההודעה<//>`}
       </div>
     </div>
     <div class="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-dashed border-line pt-4">
@@ -108,36 +111,6 @@ export function Today({ s, to, setTo, sent, onSent, wa, onWa, onNext }) {
     ${open === 'pitch' && html`<div class="rise mt-3 rounded-2xl bg-white p-4 text-[16px] leading-snug ring-1 ring-line"><div class="space-y-1.5">${BEATS.map((b) => html`<p key=${b.id}>${lines[b.id]}</p>`)}</div><button type="button" onClick=${() => copy(BEATS.map((b) => lines[b.id]).join('\n'))} class="mt-3 inline-flex items-center gap-1.5 text-[14px] font-bold text-brand-600 hover:underline cursor-pointer"><${Icon} name="copy" size=${15} />להעתיק</button></div>`}
     ${open === 'card' && html`<${Challenge} a=${a} lines=${lines} game=${game} />`}
   </div>`;
-}
-
-// The partner beside the message: another wording to take, or a straight answer. Free questions go to the model.
-function Consult({ a, said, kind, to, wa, onWa, onUse }) {
-  const [on, setOn] = useState(null); // { q, bot, msg }
-  const [text, setText] = useState('');
-  const pick = (c) => setOn({ q: c.q, bot: c.bot, msg: c.tone && messageOf(a, to, kind, c.tone) });
-  const free = (e) => {
-    e.preventDefault();
-    if (!text.trim()) return;
-    setOn({ q: text.trim(), bot: 'במוקאפ אני עונה על השאלות המוכנות. במערכת אפשר לשאול אותי כל דבר, ואני משנה את ההודעה לפי זה.' });
-    setText('');
-  };
-  return html`<section class="rise mt-3 rounded-2xl bg-white p-3.5 ring-[1.5px] ring-brand-300">
-    <div class="flex items-start gap-3">
-      <${SharkAvatar} size=${46} mood=${on ? 'happy' : 'calm'} />
-      <div key=${on?.q} class="slide-in min-w-0 flex-1 pt-1" role="status">
-        ${on && html`<p class="text-[14px] font-bold text-muted">${on.q}</p>`}
-        <p class="text-[16.5px] font-semibold leading-snug">${on ? on.bot : 'מה לשנות? או מה מטריד אותך?'}</p>
-        ${on?.msg && html`<div class="mt-2 whitespace-pre-line rounded-xl bg-[#d9fdd3] px-3 py-2 text-[15.5px] leading-snug">${on.msg}</div>
-          <button type="button" onClick=${() => onUse(on.msg)} class="mt-2 inline-flex h-10 items-center gap-1.5 rounded-xl bg-brand-600 px-4 text-[15px] font-bold text-white hover:bg-brand-700 cursor-pointer">להשתמש בזה</button>`}
-      </div>
-    </div>
-    <div class="mt-3 flex flex-wrap gap-2">${CONSULT(a, said).filter((c) => c.q !== on?.q).map((c) => html`<button key=${c.q} type="button" onClick=${() => pick(c)} class="rounded-full bg-brand-50 px-3.5 py-1.5 text-[15px] font-bold text-brand-800 ring-1 ring-brand-200 hover:bg-brand-100 cursor-pointer">${c.q}</button>`)}</div>
-    <form class="mt-2.5 flex gap-2" onSubmit=${free}>
-      <input value=${text} onInput=${(e) => setText(e.target.value)} placeholder="לשאול אותי משהו אחר" aria-label="שאלה לכריש" class="h-11 min-w-0 flex-1 rounded-xl border-[1.5px] border-line bg-white px-3.5 text-[16px] focus:border-brand-600 focus:outline-none" />
-      <button type="submit" aria-label="לשאול" class="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-brand-600 text-white cursor-pointer"><${Icon} name="send" size=${17} /></button>
-    </form>
-    <button type="button" onClick=${onWa} class="mt-2.5 inline-flex items-center gap-1.5 text-[14.5px] font-bold text-ink-2 hover:text-brand-600 cursor-pointer"><${Icon} name="message-circle" size=${16} class="text-[#1fa855]" />${wa ? 'אני אצלך גם בווצאפ' : 'לקחת אותי גם לווצאפ'}</button>
-  </section>`;
 }
 
 // The picture for a friend. On a phone: the share sheet with it. Elsewhere: WhatsApp with the text, and a download.

@@ -1,8 +1,9 @@
 // "הסבר מהכריש": the round "?" in the top bar, on every screen. It opens the shark's note:
 // what we do here, what you see, why it matters, then "לשאול את הכריש" with ready questions.
-// Answers rest only on data.js.
+// Free questions go to the same partner as everywhere (brain.js).
 import { html, useState, useRef, useEffect, Icon, cx } from './lib.js';
 import { PRICE, REMINDER, FIRST_CHARGE } from './data.js';
+import { ask } from './brain.js';
 
 export const EXPLAIN = {
   pitch: {
@@ -22,7 +23,7 @@ export const EXPLAIN = {
   alone: {
     title: 'מול הכרישים, לבד',
     what: 'כאן מציגים את העסק, ועונים על השאלות שלהם.',
-    see: '4 משפטים שלך, מול השעון. ואז הם שואלים. לכל שאלה יש שני ניסיונות.',
+    see: '4 משפטים שלך, מול השעון. אחרי כל משפט הם מגיבים למה שאמרת. ואז הם שואלים. לכל שאלה יש שני ניסיונות.',
     why: 'אלה השאלות שלקוחות חושבים, ולא אומרים בקול.',
     qa: [['מקליטים אותי?', 'לא. אומרים בקול, או רק קוראים.'], ['ואם אין לי תשובה?', 'זה בסדר. אחרי שני ניסיונות אני קם מהשולחן שלהם, ועובר לצד שלך.'], ['מה קורה כשהזמן נגמר?', 'באמצע משפט הם מוסיפים זמן. בשאלה זה נחשב ניסיון.']],
   },
@@ -31,7 +32,7 @@ export const EXPLAIN = {
     what: 'כאן אנחנו לבד, בלי הכרישים, ומתקנים את מה שלא עבד.',
     see: 'קודם למי זה, אחר כך ההצעה, ובסוף הפיץ\' החדש. שאלה אחת בכל פעם.',
     why: 'אני מסביר ומביא רעיונות. אתה בוחר, כי רק אתה מכיר את הלקוחות שלך.',
-    qa: [['לדייק למי זה, זה לא לוותר על לקוחות?', 'לא. גם אחרים יכולים לקנות. פשוט יש מישהו אחד שמזהה את עצמו.'], ['אפשר לכתוב תשובה משלי?', 'כן, תמיד. הרעיונות שלי הם רק התחלה.'], ['אפשר לשנות אחר כך?', 'כן. גם כאן, וגם בשלבים 2, 4 ו-8.']],
+    qa: [['לדייק למי זה, זה לא לוותר על לקוחות?', 'לא. גם אחרים יכולים לקנות. פשוט יש מישהו אחד שמזהה את עצמו.'], ['אפשר לכתוב תשובה משלי?', 'כן, תמיד. הרעיונות שלי הם רק התחלה.'], ['אפשר לשאול אותך משהו?', 'כן, כל דבר. לוחצים על "להתייעץ איתי" וכותבים.'], ['אפשר לשנות אחר כך?', 'כן. גם כאן, וגם בשלבים 2, 4 ו-8.']],
   },
   together: {
     title: 'מול הכרישים, ביחד',
@@ -93,7 +94,7 @@ export function ExplainButton({ class: cls = '' }) {
   </span>`;
 }
 
-export function SharkTalk({ screen }) {
+export function SharkTalk({ screen, s = {} }) {
   const ex = EXPLAIN[screen] || EXPLAIN.pitch;
   const [chat, setChat] = useState(false);
   const [msgs, setMsgs] = useState([]);
@@ -108,9 +109,9 @@ export function SharkTalk({ screen }) {
     setText('');
     setMsgs((x) => [...x, { me: true, text: q }]);
     setBusy(true);
-    const ready = ex.qa.find(([k]) => k === q);
-    await new Promise((r) => setTimeout(r, 450));
-    const reply = ready ? ready[1] : 'במוקאפ אני עונה על השאלות המוכנות. במערכת אפשר לשאול אותי כל דבר.';
+    const ctx = { at: 'help', a: s.a || {}, said: s.said || {}, lines: s.lines, screen: `${ex.title}. ${ex.what} ${ex.see}` };
+    const [r] = await Promise.all([ask(q, ctx, msgs.map((m) => (m.me ? { me: m.text } : { bot: m.text })), ex.qa.map(([k, v]) => ({ q: k, bot: v }))), new Promise((ok) => setTimeout(ok, 450))]);
+    const reply = r.bot;
     setMsgs((x) => [...x, { me: false, text: reply }]);
     setBusy(false);
   };
@@ -121,7 +122,7 @@ export function SharkTalk({ screen }) {
       <p>${ex.what}</p>
       <p class="mt-1.5 text-muted">${ex.see}</p>
       <p class="mt-2 rounded-xl bg-brand-50 px-3 py-2 font-semibold text-brand-900">${ex.why}</p>
-      ${ex.qa.length > 0 && html`<button type="button" onClick=${() => setChat(true)} class="mt-3 inline-flex items-center gap-1.5 text-[15px] font-bold text-brand-600 hover:underline cursor-pointer"><${Icon} name="message-circle" size=${16} />לשאול את הכריש</button>`}
+      <button type="button" onClick=${() => setChat(true)} class="mt-3 inline-flex items-center gap-1.5 text-[15px] font-bold text-brand-600 hover:underline cursor-pointer"><${Icon} name="message-circle" size=${16} />לשאול את הכריש</button>
     </div>`;
 
   return html`<div class="text-[15px]">

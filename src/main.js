@@ -17,7 +17,8 @@ import { Bot } from './bot.js';
 import { DevPanel } from './devnotes.js';
 import { WaDialog } from './wa.js';
 import { bizOf } from './known.js';
-import { CHECKS, STEP5, HOURS, DEMO_RAW, DEMO_PITCH, DEMO_HOW, DEMO_SAID, PITCH_Q, scriptOf, verdictOf, partsOf, offerOf } from './data.js';
+import { CHECKS, STEP5, HOURS, DEMO_RAW, DEMO_PITCH, DEMO_HOW, DEMO_SAID, PITCH_Q, scriptOf, partsOf, offerOf } from './data.js';
+import { verdictOf } from './react.js';
 import { EMBED, IS_PHONE, readView, saveView, writeHandoff, takeHandoff, applyPhoneViewport, ViewToggle, PhonePreview } from './viewswitch.js';
 
 const params = new URLSearchParams(location.search);
@@ -45,7 +46,7 @@ const DEMO_DATA = {
   met: true,
   a: { ...DEMO_PITCH, how: DEMO_HOW },
   lines: scriptOf(DEMO_PITCH),
-  game: verdictOf(DEMO_PITCH),
+  game: verdictOf(DEMO_PITCH, DEMO_SAID),
   said: DEMO_SAID,
   price: 2700,
   goal: 12000,
@@ -258,7 +259,7 @@ function App({ view: shellView, onViewChange }) {
         unread=${false}
         onRead=${() => {}}
         openKey=${explain.n}
-        body=${html`<${SharkTalk} key=${explain.n} screen=${screen} />`}
+        body=${html`<${SharkTalk} key=${explain.n} screen=${screen} s=${s} />`}
         onClose=${() => setExplain((x) => ({ ...x, screen: null }))}
       />`}
     </div>

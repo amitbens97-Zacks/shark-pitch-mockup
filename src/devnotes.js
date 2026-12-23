@@ -1,5 +1,6 @@
 // Developer notes (Shift+D): quick jumps, and how the pitch, the free chapters and the bot fit together.
-import { html, Icon, cx } from './lib.js';
+import { html, useState, Icon, cx } from './lib.js';
+import { getKey, setKey } from './ai.js';
 
 export const JUMPS = [
   { id: 'pitch', label: '1. ההרשמה, המסך הראשון' },
@@ -45,6 +46,7 @@ const NOTES = [
   {
     title: 'סיבוב ראשון, לבד (stage.js)',
     items: [
+      'אחרי כל משפט כריש מגיב למשפט עצמו: מצטט מילה, מספר או מחיר, ואומר מה חסר או מה טוב בו (react.js). אין תגובה אחת שמתאימה לכולם.',
       '4 משפטים מול השעון, ואז השאלות (questionsOf): למי זה בדיוק (אם הקהל רחב), ההצעה (אם חסר בה משהו), ומאיפה יגיע הלקוח.',
       'לכל שאלה שני ניסיונות, 25 שניות לכל אחד. השעון עוצר כשמקלידים. אחרי הניסיון הראשון הכריש שואל שוב, קטן ומדויק יותר.',
       'תשובה טובה: ממשיכים לשאלה הבאה. שני כישלונות באותה שאלה: השותף קם ועובר. מי שענה על הכול לבד מקבל אותו גם, כי הוא בחר לבוא.',
@@ -60,7 +62,6 @@ const NOTES = [
       'כל קהל מביא בעיות משלו (aims.js). קהל שנכתב במילים שלו: אין בעיות מוכנות, הוא כותב. במערכת המודל כותב את הבעיות לפי הקהל שנבחר, ולא לפי התחום.',
       'תשובה לא ברורה או רחבה מדי: השותף נכנס, אומר מה חסר, ומציע. מי שמתעקש ממשיך עם שלו. בהצעה הבדיקה היא לכל שדה (weakOffer).',
       'ההצעה: מה מקבלים, כמה מפגשים (רק בשירות שניתן במפגשים, byMeeting), בכמה, ומה אם זה לא עובד. המחיר למפגש מחושב לבד. את המחיר רק הוא כותב. אפשר להמשיך גם עם הצעה חלקית.',
-      'שורת הכתיבה: סימן שאלה בסוף = שאלה לכריש. בלי = תשובה. במוקאפ יש תשובות לשאלות המוכנות בלבד, במערכת המודל עונה עם כל מה שנאמר עד כה.',
       'הפיץ\' החדש: לפני ואחרי, וכל שורה פתוחה לעריכה.',
     ],
   },
@@ -76,11 +77,23 @@ const NOTES = [
     ],
   },
   {
-    title: 'מי בפנים (verdictOf ב-data.js)',
+    title: 'ההתייעצות: צ\'אט חופשי (talk.js, brain.js)',
+    items: [
+      'אותו צ\'אט בכל מקום שמתייעצים בו: למי זה, מה קשה להם, ההצעה, השאלה באמצע הפיץ\', ההודעה, הווצאפ וה"?".',
+      'כותבים כל דבר: שאלה, רעיון לבדיקה, או בקשה לשנות נוסח. הוא עונה לפי העסק, וזוכר את מה שנאמר בשיחה.',
+      'כשיש לו הצעה מופיע כפתור שמכניס אותה למקום. הוא לא מחליט במקום המשתמש, ולא קובע לו מחיר.',
+      'מאחורי הצ\'אט, התגובות והשיפוט יש שתי אפשרויות: Claude (ai.js, עם מפתח למעלה), או בדיקת מילים במוקאפ. בלי מפתח הוא מזהה כ-25 נושאים, ועל השאר אומר שהוא עוד לא יודע.',
+      'במערכת: תמיד המודל, דרך השרת. לכל קריאה יש הגבלת זמן, וכשהיא נכשלת נאמרת התשובה המוכנה. הפרומפטים ב-ai.js. הקהל וההצעה נבדקים בכללים קבועים, והמודל רק כותב את התגובה, כדי שההחלטה מי בפנים תהיה עקבית.',
+      'צריך להחליט על מכסת הודעות עד התשלום.',
+    ],
+  },
+  {
+    title: 'מי בפנים (verdictOf ב-react.js)',
     items: [
       'ברוב המקרים אחד. מי שדייק למי זה: הכריש הראשון. מי שנשאר רחב: הכרישה, כי הבעיה אמיתית.',
       'שניים: רק עם קהל מדויק וגם הצעה חזקה (מה מקבלים, כמה מפגשים, מחיר, ומה קורה אם זה לא עובד). במוקאפ זו בדיקת מילים (strongOffer), במערכת המודל מחליט.',
-      'השלישי תמיד מחכה ללקוח אחד אמיתי.',
+      'השלישי תמיד מחכה ללקוח אחד אמיתי. אם נאמר מקום, הוא מבקש לקוח משם.',
+      'שורה שנערכה ביד בסוף ההכנה נחשבת (heardOf): גם התגובות וגם ההחלטה הן על מה שנאמר בפועל.',
       'מי שלא בפנים אומר תנאי אחד, וכל תנאי הוא 4 דברים מהמערכת (NEEDS).',
     ],
   },
@@ -96,7 +109,6 @@ const NOTES = [
     items: [
       '12 התוצרים של שלבים 3-14, 4 מול כל תנאי. מסך התנאים מראה רק את מי שעוד לא בפנים.',
       'ההודעה: התנאי של הכריש השלישי. בוחרים למי שולחים, והנוסח משתנה. קודם מציגים את העסק החדש, אחר כך את הקהל והבעיה המדויקים שנבחרו בהכנה (אף פעם לא משפט כללי), ואז שואלים. היא מוכנה לשליחה גם בלי שם. נשלחת מהווצאפ של המשתמש, המערכת לא שולחת כלום.',
-      'ההתייעצות: 5 שאלות מוכנות, וחלקן מציעות נוסח אחר להחלפה. במערכת: המודל עונה על כל שאלה, עם הפיץ\' וההודעה כהקשר.',
       'ההצעה: 4.2 שניות לכל תוצר, ובסוף כל ה-12 על מסך אחד, 3 עמודות לפי התנאים. עמודה שהתמלאה = הכריש בפנים. התשלום (CHING) נפתח על אותו מסך.',
       '12 ההדמיות מציגות את העסק של המשתמש: שם העסק, לוגו, צבעים, מוצרים, מחירים, התנגדויות, פוסטים ולקוחות. מחיר, כמות מפגשים, קהל ובעיה נלקחים מהפיץ\'. במערכת: המודל כותב את השאר לפי התחום. במוקאפ: 17 תחומים מוכנים ב-kits.js, ונוסח כללי לכל תחום אחר.',
       '"לא עכשיו": פרקים 1-2 נשארים בחינם. ההצעה מחכה בדף הבית, וחוזרת בסוף שלב 5 אחרי הדמיית הבוט.',
@@ -151,6 +163,21 @@ const NOTES = [
   },
 ];
 
+// The key is typed by whoever opens the mockup, and stays in that browser.
+function KeyBox({ box }) {
+  const [has, setHas] = useState(!!getKey());
+  const [val, setVal] = useState('');
+  const save = () => val.trim() && (setKey(val), setVal(''), setHas(true));
+  return html`<section class=${box}>
+    <h3 class="mb-1 font-bold text-brand-900">מי עונה בצ'אט ומגיב לפיץ'</h3>
+    <p class=${cx('mb-2 text-[13px] font-bold', has ? 'text-brand-600' : 'text-muted')}>${has ? 'Claude, בזמן אמת' : 'בלי מפתח: תשובות של המוקאפ, לפי המילים'}</p>
+    ${has
+      ? html`<button type="button" onClick=${() => (setKey(''), setHas(false))} class="text-[13px] font-bold text-brand-600 underline underline-offset-2 cursor-pointer">למחוק את המפתח מהדפדפן</button>`
+      : html`<div class="flex gap-1.5"><input type="password" autocomplete="off" dir="ltr" placeholder="sk-ant-..." value=${val} onInput=${(e) => setVal(e.target.value)} onKeyDown=${(e) => e.key === 'Enter' && save()} class="min-w-0 flex-1 rounded-lg border border-brand-200 bg-white px-2.5 py-1.5 text-[13px]" aria-label="מפתח Anthropic API" /><button type="button" onClick=${save} class="rounded-lg bg-brand-600 px-3 text-[13px] font-bold text-white cursor-pointer">לשמור</button></div>`}
+    <p class="mt-2 text-[12px] text-muted">המפתח נשמר רק בדפדפן הזה, ונשלח רק ל-Anthropic. מה שנכתב בפיץ' ובצ'אט נשלח לשם גם הוא. כדאי מפתח נפרד עם תקרת הוצאה. במערכת הקריאה עוברת דרך השרת.</p>
+  </section>`;
+}
+
 export function DevPanel({ open, onClose, onJump }) {
   const box = 'mb-4 rounded-xl border border-dashed border-brand-300 bg-brand-50/60 p-3';
   const btn = 'rounded-lg border border-brand-200 bg-white px-2.5 py-1 text-start text-[13px] font-semibold hover:bg-brand-50 cursor-pointer';
@@ -160,6 +187,7 @@ export function DevPanel({ open, onClose, onJump }) {
       <button type="button" onClick=${onClose} aria-label="סגירה" class="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 cursor-pointer"><${Icon} name="x" size=${18} /></button>
     </div>
     <div class="thin-scroll flex-1 overflow-y-auto p-4 text-[14px] leading-relaxed text-slate-700">
+      <${KeyBox} box=${box} />
       <section class=${box}>
         <h3 class="mb-2 font-bold text-brand-900">מעבר מהיר</h3>
         <div class="flex flex-col gap-1.5">${JUMPS.map((j) => html`<button key=${j.id} type="button" onClick=${() => onJump(j.id)} class=${btn}>${j.label}</button>`)}</div>

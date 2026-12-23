@@ -127,11 +127,13 @@ export function Arena({ moods = [], speak = null, spot = null, marks = [], doors
   const center = (w) => (100 * (w === PARTNER_SEAT ? 0.5 : total - 3 + w + 0.5)) / total;
   const at = speak ? center(speak.who) : 0;
   const side = at < 49 ? 'start' : at > 51 ? 'end' : 'mid';
+  // A long sentence gets the whole width, so it stays in two lines. The tail still points at whoever speaks.
+  const pad = speak && speak.t.length > 38 ? 0.3 : 1;
   return html`<div class=${cx('relative isolate w-full overflow-hidden rounded-[26px] bg-[#101b3d] ring-[3px] ring-ink', cls)}>
     <${Studio} heat=${Math.max(0, heat)} dash=${dash} />
-    <div class=${cx('relative mx-auto flex flex-col justify-end px-2 pb-3.5 pt-[78px] md:px-5 md:pt-[70px] transition-[max-width] duration-700', total === 4 ? 'max-w-[700px]' : 'max-w-[560px]')}>
-      ${speak && html`<div class="absolute inset-x-2 top-2 z-10 h-[64px] md:inset-x-5 md:top-2.5 md:h-[58px]">
-        <div key=${speak.t} class=${cx('pop-in flex h-full items-end', side === 'mid' ? 'justify-center' : side === 'end' && 'justify-end')} style=${side === 'start' ? { paddingInlineStart: `calc(${at}% - 38px)` } : side === 'end' ? { paddingInlineEnd: `calc(${100 - at}% - 38px)` } : {}}>
+    <div class=${cx('relative mx-auto flex flex-col justify-end px-2 pb-3.5 pt-[78px] md:px-5 md:pt-[76px] transition-[max-width] duration-700', total === 4 ? 'max-w-[700px]' : 'max-w-[560px]')}>
+      ${speak && html`<div class="absolute inset-x-2 top-2 z-10 h-[64px] md:inset-x-5 md:top-2.5 md:h-[64px]">
+        <div key=${speak.t} class=${cx('pop-in flex h-full items-end', side === 'mid' ? 'justify-center' : side === 'end' && 'justify-end')} style=${side === 'start' ? { paddingInlineStart: `calc((${at}% - 38px) * ${pad})` } : side === 'end' ? { paddingInlineEnd: `calc((${100 - at}% - 38px) * ${pad})` } : {}}>
           <p role="status" class="min-w-[76px] rounded-2xl bg-white px-4 py-2 text-center font-display text-[15.5px] font-bold leading-snug text-ink shadow-lg md:text-[18px]">${speak.t}</p>
           <span class="absolute -bottom-1.5 h-4 w-4 rotate-45 bg-white" style=${{ insetInlineStart: `calc(${at}% - 8px)` }}></span>
         </div>

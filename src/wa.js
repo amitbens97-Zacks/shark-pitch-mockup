@@ -6,6 +6,7 @@ import { html, useState, useEffect, useRef, Icon, cx, confetti } from './lib.js'
 import { Button, SharkAvatar } from './components.js';
 import { BEATS } from './data.js';
 import { bizOf } from './known.js';
+import { ask } from './brain.js';
 
 const GREEN = 'bg-[#1fa855] text-white hover:bg-[#178a45]';
 const CODE = 'FB-7K2Q';
@@ -50,9 +51,22 @@ function Chat({ s, msgs, setMsgs }) {
     const last = el?.lastElementChild;
     if (last) el.scrollTop = Math.min(last.offsetTop - 70, el.scrollHeight);
   }, [msgs.length, typing]);
-  const answer = (text) => {
+  const [text, setText] = useState('');
+  const answer = (t) => {
     later(450, () => setTyping(true));
-    later(1500, () => (setTyping(false), setMsgs((m) => [...m, { side: 'in', text }])));
+    later(1500, () => (setTyping(false), setMsgs((m) => [...m, { side: 'in', text: t }])));
+  };
+  // Anything he writes here gets an answer too, from the same partner.
+  const live = useRef(true);
+  useEffect(() => () => (live.current = false), []);
+  const free = async (e) => {
+    e.preventDefault();
+    const v = text.trim();
+    if (!v || busy) return;
+    setText('');
+    setMsgs((m) => [...m, { side: 'out', text: v }]);
+    const r = await ask(v, { at: 'wa', a: s.a, said: s.said, lines: s.lines, kind: 'friend', to: '' }, msgs.map((m) => (m.side === 'out' ? { me: m.text } : { bot: m.text })), asks);
+    live.current && answer([r.bot, r.msg].filter(Boolean).join('\n\n'));
   };
   useEffect(() => {
     if (msgs.length) return;
@@ -69,9 +83,13 @@ function Chat({ s, msgs, setMsgs }) {
         ${msgs.map((m, i) => html`<div key=${i} class=${cx('wa-bubble rise', m.side === 'out' ? 'wa-out' : 'wa-in')}>${m.text}<span class="wa-time">${clock(i)}${m.side === 'out' ? ' ✓✓' : ''}</span></div>`)}
         ${typing && html`<div class="wa-bubble wa-in !px-3 !py-2.5" aria-label="מקליד"><i class="wa-dot"></i> <i class="wa-dot"></i> <i class="wa-dot"></i></div>`}
       </div>
+      <form class="flex shrink-0 items-center gap-1.5 bg-[#f0f2f5] p-2" onSubmit=${free}>
+        <input value=${text} onInput=${(e) => setText(e.target.value)} placeholder="לכתוב לכריש" aria-label="לכתוב לכריש" class="h-10 min-w-0 flex-1 rounded-full bg-white px-3.5 text-[15px] focus:outline-none focus:ring-2 focus:ring-[#1fa855]" />
+        <button type="submit" aria-label="לשלוח" disabled=${!text.trim() || busy} class="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#1fa855] text-white disabled:opacity-50 cursor-pointer"><${Icon} name="send" size=${16} /></button>
+      </form>
     </div>
     <div class="min-w-0">
-      <p class="mb-2 text-[16px] font-bold">${left.length ? 'לנסות לשאול אותי:' : 'ככה זה, בכל שעה.'}</p>
+      <p class="mb-2 text-[16px] font-bold">${left.length ? 'לנסות לשאול אותי, או לכתוב כל דבר:' : 'ככה זה, בכל שעה.'}</p>
       <div class="flex flex-col items-start gap-2">${left.map((x) => html`<button key=${x.q} type="button" disabled=${busy} onClick=${() => (setMsgs((m) => [...m, { side: 'out', text: x.q }]), answer(x.bot))} class="rounded-2xl rounded-ss-sm bg-white px-4 py-2.5 text-start text-[16px] font-semibold ring-1 ring-brand-300 hover:bg-brand-50 cursor-pointer disabled:cursor-wait disabled:opacity-60">${x.q}</button>`)}</div>
     </div>
   </div>`;
